@@ -72,7 +72,9 @@ jobs:
           tail -30 build.log
 
       - name: Finish app
-        run: ./other/finish_app_for_mavericks.sh build/Build/Products/Release/IINA.app
+        run: |
+          ./other/finish_app_for_mavericks.sh build/Build/Products/Release/IINA.app
+          python3 other/check_app_for_mavericks.py build/Build/Products/Release/IINA.app
 
       # Every strong symbol must come from somewhere that exists on 10.9. Show
       # what the app links to so that mistakes are visible in the log.

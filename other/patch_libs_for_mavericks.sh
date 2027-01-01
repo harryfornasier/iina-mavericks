@@ -6,8 +6,11 @@ cd "$(dirname "$0")/.."
 lib=deps/lib
 frameworks=/System/Library/Frameworks
 
+# 10.9 refuses a library whose compatibility version is lower than what the
+# users of the original framework ask for (300 for Foundation).
 clang -dynamiclib -arch x86_64 -mmacosx-version-min=10.9 \
   -install_name @rpath/libmavericks.dylib \
+  -compatibility_version 1000 -current_version 1000 \
   -Wl,-reexport_framework,CoreText -Wl,-reexport_framework,CoreFoundation \
   -Wl,-reexport_framework,Foundation \
   other/mavericks_compat.m -o "$lib/libmavericks.dylib"
