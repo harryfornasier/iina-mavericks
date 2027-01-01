@@ -4,7 +4,7 @@
 # Usage: smoke_test.sh path/to/IINA.app output-directory
 set -uo pipefail
 app="$1"; out="$2"; mkdir -p "$out"
-video=$(find /System/Library /Library -size +300k \( -name '*.mov' -o -name '*.mp4' -o -name '*.m4v' \) 2>/dev/null | head -1)
+video=$(find /System/Library/CoreServices -size +300k \( -name '*.mov' -o -name '*.mp4' -o -name '*.m4v' \) 2>/dev/null | head -1)
 echo "Video: $video"
 status=0
 for mode in normal mavericks; do
