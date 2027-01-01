@@ -132,7 +132,7 @@ extension NSColor {
 extension NSWindow {
   /// Let the content view extend below a transparent title bar, where supported.
   func extendContentBelowTitleBar(hidesTitle: Bool = true) {
-    guard #available(macOS 10.10, *) else { return }
+    guard #available(macOS 10.10, *), !usesSystemTitleBar else { return }
     styleMask.insert(.fullSizeContentView)
     titlebarAppearsTransparent = true
     if hidesTitle {
