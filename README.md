@@ -27,9 +27,11 @@ Not tested on 10.9 yet: music mode, online subtitles, web videos, video filters,
 
 You need an Intel Mac. There is no Apple silicon version.
 
-1. Open the newest run of the [CI workflow](https://github.com/harryfornasier/iina-mavericks/actions/workflows/ci.yml) and download `IINA-mavericks-macos-15-intel`. GitHub asks you to sign in, and deletes builds after a while.
-2. Unzip it until you have `IINA.app`.
+1. Download the zip file of the newest version from the [Releases page](https://github.com/harryfornasier/iina-mavericks/releases).
+2. Unzip it.
 3. The app isn't signed, so the first time, right-click it and choose **Open**.
+
+To try changes that aren't released yet, open the newest run of the [CI workflow](https://github.com/harryfornasier/iina-mavericks/actions/workflows/ci.yml) and download `IINA-mavericks-macos-15-intel`. GitHub asks you to sign in, and deletes these builds after a while.
 
 If something goes wrong inside the app, it shows "IINA ran into a problem" and saves the details to `~/Library/Logs/IINA-error.txt`. That file, or the crash report, shows what failed.
 
@@ -51,6 +53,7 @@ If something goes wrong inside the app, it shows "IINA ran into a problem" and s
 
 - Picture-in-picture, Touch Bar and the system's media controls
 - Trackpad pinch and Force Touch gestures
+- Hardware decoding of HEVC (H.265). 10.9 has no HEVC decoder, and Intel processors have one only since the 6th generation (Skylake), so the processor does the work
 - The pictures of contributors in the About window
 - The "highlights" window, which opens the IINA website instead
 
