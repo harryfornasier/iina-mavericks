@@ -20,6 +20,8 @@ class Derived: Base {
   @inline(never) func extra() -> Int { return number * 2 }
 }
 
+setvbuf(stdout, nil, _IONBF, 0)
+
 func check(_ condition: Bool, _ message: String) {
   print(condition ? "ok: \(message)" : "FAILED: \(message)")
   if !condition { exit(1) }
@@ -64,7 +66,9 @@ check(dladdr(symbol, &owner) != 0 && String(cString: owner.dli_fname).contains("
       "objc_readClassPair is the one of libmavericks")
 let unregistered: AnyClass = objc_allocateClassPair(NSObject.self, "UnregisteredClass", 0)!
 for cls in [unregistered, object_getClass(unregistered)!] as [AnyClass] {
-  let data = unsafeBitCast(cls, to: UnsafePointer<UInt>.self)[4] & 0x00007ffffffffff8
+  // Swift may wrap the class, so get the address of the class itself
+  let pointer = Unmanaged.passUnretained(cls as AnyObject).toOpaque().assumingMemoryBound(to: UInt.self)
+  let data = pointer[4] & 0x00007ffffffffff8
   UnsafeMutablePointer<UInt32>(bitPattern: data)!.pointee &= ~(1 << 26)
 }
 check(objc_getClass("UnregisteredClass") == nil, "class isn't registered yet")
