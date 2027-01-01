@@ -11,4 +11,9 @@ grep -rlE 'macOS 10\.10[,)]' "$sdk/System/Library/Frameworks" "$sdk/usr/lib/swif
   echo "$(grep -cE 'macOS 10\.10[,)]' "$file") ${file#"$sdk"/}"
 done
 f="$sdk/System/Library/Frameworks/Foundation.framework/Versions/C/Modules/Foundation.swiftmodule/x86_64-apple-macos.swiftinterface"
-sudo sed -i '' -E 's/macOS 10\.10([,)])/macOS 10.9\1/g' "$f"
+# Two spellings: "macOS 10.10, *" and "macOS, introduced: 10.10"
+sudo sed -i '' -E -e 's/macOS 10\.10([,)])/macOS 10.9\1/g' \
+  -e 's/(macOS, introduced: )10\.10([,)])/\110.9\2/g' "$f"
+echo "Left at 10.10:"
+grep -nE '10\.10([^0-9.]|$)' "$f" | sort -u -k2 | head -20 || true
+grep -nE -A1 'init\(fileURLWithPath|public var path: ' "$f" | head -20 || true
