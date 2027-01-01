@@ -5,9 +5,9 @@ permissions:
 
 on:
   push:
-    branches: [develop, 'claude/**']
+    branches: [mavericks, 'claude/**']
   pull_request:
-    branches: [develop]
+    branches: [mavericks]
   workflow_dispatch:
 
 concurrency:
