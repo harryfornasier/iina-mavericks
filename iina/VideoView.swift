@@ -278,7 +278,8 @@ class VideoView: NSView {
       }
     }
 
-    if videoLayer.colorspace != nil {
+    // Only HDR sets the color space, which needs 10.15
+    if #available(macOS 10.15, *), videoLayer.colorspace != nil {
       videoLayer.colorspace = nil;
       videoLayer.wantsExtendedDynamicRangeContent = false
       player.mpv.setString(MPVOption.GPURendererOptions.targetTrc, "auto")

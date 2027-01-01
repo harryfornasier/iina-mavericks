@@ -263,6 +263,7 @@ extension MiniPlayerWindowController {
 
 // MARK: - Slider
 
+@available(macOS 10.12.2, *)
 class TouchBarPlaySlider: NSSlider {
 
   var isTouching = false
