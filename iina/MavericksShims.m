@@ -79,6 +79,12 @@ static NSString *nibNameForClass(Class class) {
 }
 
 static void loadView(NSViewController *self, SEL _cmd) {
+  // AppKit's own controllers, such as those of the open panel, don't expect any of this
+  if ([NSBundle bundleForClass:[self class]] != [NSBundle mainBundle]) {
+    originalLoadView(self, _cmd);
+    return;
+  }
+
   if (self.nibName != nil) {
     originalLoadView(self, _cmd);
   } else {
@@ -118,7 +124,8 @@ static void reportException(NSApplication *self, SEL _cmd, NSException *exceptio
   if (reported) return;
   reported = YES;
   [details writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:NULL];
-  dispatch_async(dispatch_get_main_queue(), ^{
+  // Not with dispatch_async, which would hold up the main queue while the alert is open
+  CFRunLoopPerformBlock(CFRunLoopGetMain(), kCFRunLoopCommonModes, ^{
     NSAlert *alert = [[NSAlert alloc] init];
     alert.messageText = @"IINA ran into a problem";
     alert.informativeText = [NSString stringWithFormat:@"%@\n\nDetails were saved to ~/Library/Logs/IINA-error.txt",

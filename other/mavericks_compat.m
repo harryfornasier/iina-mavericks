@@ -34,8 +34,31 @@ __attribute__((constructor)) static void createEmptyDictionary(void) {
 //
 // On 10.9 looking up a method makes the runtime realize the class: it sets up
 // the class, its metaclass and superclasses, adjusts instance variable offsets
-// and adds the class to its tables. See realizeClass in objc4-551.1. Unlike
-// the original this doesn't make the class available by name.
+// and adds the class to its tables. See realizeClass in objc4-551.1. That isn't
+// enough: the runtime finds the class that belongs to a metaclass by searching
+// the class lists of all images, and a class built at run time is in none of
+// them. If it can't find one it aborts ("no class for metaclass"), for example
+// when key-value observing asks for a missing class method. So also register the
+// class like objc_registerClassPair does, which makes it available by name too.
+enum { rwRealized = 1u << 31, rwConstructing = 1 << 26, rwConstructed = 1 << 25 };
+
+// Flags of a realized class: the first field of its class_rw_t
+static uint32_t *runtimeFlags(Class cls) {
+  uintptr_t data = ((__bridge uintptr_t *)cls)[4];
+  return (uint32_t *)(data & 0x00007ffffffffff8);
+}
+
+static void registerRealizedClass(Class cls) {
+  Class meta = object_getClass((id)cls);
+  uint32_t *flags = runtimeFlags(cls), *metaFlags = runtimeFlags(meta);
+  if (!(*flags & rwRealized) || !(*metaFlags & rwRealized)) return;
+  if ((*flags | *metaFlags) & rwConstructed) return;
+  // objc_registerClassPair only accepts classes that are under construction
+  __sync_fetch_and_or(flags, rwConstructing);
+  __sync_fetch_and_or(metaFlags, rwConstructing);
+  objc_registerClassPair(cls);
+}
+
 __attribute__((visibility("default")))
 Class iina_read_class_pair(Class cls, const void *info) __asm("_objc_readClassPair");
 
@@ -46,10 +69,11 @@ Class iina_read_class_pair(Class cls, const void *info) {
     void *libobjc = dlopen("/usr/lib/libobjc.A.dylib", RTLD_LAZY | RTLD_NOLOAD);
     if (libobjc) original = (Class (*)(Class, const void *))dlsym(libobjc, "objc_readClassPair");
   });
-  if (original) return original(cls, info);
+  if (original && !getenv("IINA_TEST_RUNTIME_PATCH")) return original(cls, info);
   // All classes have -class, so this doesn't reach +resolveInstanceMethod:,
   // which would initialize the class too early.
   class_getInstanceMethod(cls, @selector(class));
+  registerRealizedClass(cls);
   return cls;
 }
 

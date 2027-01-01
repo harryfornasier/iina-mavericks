@@ -409,7 +409,8 @@ class InitialWindowViewActionButton: NSView {
   override func mouseDown(with event: NSEvent) {
     self.layer?.backgroundColor = pressedBackground.cgColor
     if self.identifier == .openFile {
-      (NSApp.delegate as! AppDelegate).openFile(self)
+      // The panel runs its own event loop, so finish handling this click first
+      (NSApp.delegate as! AppDelegate).perform(#selector(AppDelegate.openFile(_:)), with: self, afterDelay: 0)
     } else if self.identifier == .openURL {
       (NSApp.delegate as! AppDelegate).openURL(self)
     } else {
