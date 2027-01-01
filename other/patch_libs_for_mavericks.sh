@@ -22,4 +22,6 @@ redirect() { # library, framework
 }
 redirect libharfbuzz.0.dylib CoreText
 redirect libavdevice.58.dylib CoreFoundation
+# Looks for NSUserDefaults in CoreFoundation, where not all systems have it
+redirect libmpv.1.dylib CoreFoundation
 echo "Patched libraries for OS X 10.9"

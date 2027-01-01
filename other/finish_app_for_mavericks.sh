@@ -11,12 +11,15 @@ rm -f "$app/Frameworks/libswift_Concurrency.dylib"
 
 # Apple has moved classes between Foundation and CoreFoundation. libmavericks
 # re-exports both, so symbols are found wherever a system keeps them.
-for binary in "$app/MacOS/IINA" "$app/MacOS/iina-cli"; do
+redirect() { # binary, framework, version
+  install_name_tool -change "$frameworks/$2.framework/Versions/$3/$2" @rpath/libmavericks.dylib "$1"
+}
+for binary in "$app/MacOS/IINA" "$app/MacOS/iina-cli" "$app/Frameworks"/libswift*.dylib; do
   codesign --remove-signature "$binary" 2>/dev/null || true
-  for name in CoreFoundation:A Foundation:C; do
-    f="$frameworks/${name%:*}.framework/Versions/${name#*:}/${name%:*}"
-    install_name_tool -change "$f" @rpath/libmavericks.dylib "$binary"
-  done
-  otool -L "$binary" | grep -q libmavericks
+  redirect "$binary" CoreFoundation A
+  redirect "$binary" Foundation C
+done
+for binary in IINA iina-cli; do
+  otool -L "$app/MacOS/$binary" | grep -q libmavericks
 done
 echo "Finished $1"
