@@ -32,6 +32,7 @@ To build it, run the following on a Mac, then build the `iina` scheme with `ARCH
 ```console
 ./other/download_libs.sh
 ./other/patch_libs_for_mavericks.sh
+./other/download_ytdl.sh
 ```
 
 ## Features
