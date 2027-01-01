@@ -24,20 +24,25 @@ class BackdropView: NSView {
 
   private func setUpLayer() {
     wantsLayer = true
-    layerContentsRedrawPolicy = .onSetNeedsDisplay
+    layerContentsRedrawPolicy = .duringViewResize
     needsDisplay = true
   }
 
-  override var wantsUpdateLayer: Bool { true }
+  // Draw the background instead of setting `layer.backgroundColor`. On 10.9 the window background
+  // is a pattern, which a layer doesn't show as its background color.
 
-  override func updateLayer() {
-    layer?.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(0.93).cgColor
-    layer?.cornerRadius = cornerRadius
+  private var fillColor: NSColor {
+    if #available(macOS 10.10, *) { return NSColor.windowBackgroundColor.withAlphaComponent(0.93) }
+    return NSColor(calibratedWhite: 0.93, alpha: 0.93)
+  }
+
+  override func draw(_ dirtyRect: NSRect) {
+    fillColor.setFill()
+    NSBezierPath(roundedRect: bounds, xRadius: cornerRadius, yRadius: cornerRadius).fill()
   }
 
   func roundCorners(withRadius radius: CGFloat) {
     cornerRadius = radius
-    layer?.cornerRadius = radius
     needsDisplay = true
   }
 }

@@ -7,8 +7,11 @@ app="$1"; out="$2"; mkdir -p "$out"
 video=$(find /System/Library/CoreServices -size +300k \( -name '*.mov' -o -name '*.mp4' -o -name '*.m4v' \) 2>/dev/null | head -1)
 echo "Video: $video"
 status=0
-for mode in normal mavericks; do
-  [[ $mode == mavericks ]] && export IINA_SYSTEM_TITLE_BAR=1
+# Keep the controls visible for the screenshots
+defaults write com.colliderli.iina controlBarAutoHideTimeout -float 60
+for mode in normal mavericks fullscreen; do
+  [[ $mode != normal ]] && export IINA_SYSTEM_TITLE_BAR=1
+  [[ $mode == fullscreen ]] && defaults write com.colliderli.iina fullScreenWhenOpen -bool true
   "$app/Contents/MacOS/IINA" ${video:+"$video"} > "$out/$mode.log" 2>&1 &
   pid=$!
   for shot in 1 2; do

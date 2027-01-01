@@ -1117,6 +1117,12 @@ class MainWindowController: PlayerWindowController {
     return usesSystemTitleBar ? nil : [window]
   }
 
+  func window(_ window: NSWindow, willUseFullScreenContentSize proposedSize: NSSize) -> NSSize {
+    // Fill the screen instead of keeping the aspect ratio of the video
+    guard usesSystemTitleBar, let screen = window.screen else { return proposedSize }
+    return screen.frame.size
+  }
+
   func window(_ window: NSWindow, startCustomAnimationToEnterFullScreenOn screen: NSScreen, withDuration duration: TimeInterval) {
     NSAnimationContext.runAnimationGroup({ context in
       context.duration = duration
@@ -1173,6 +1179,7 @@ class MainWindowController: PlayerWindowController {
 
     let isLegacyFullScreen = notification.name == .iinaLegacyFullScreen
     fsState.startAnimatingToFullScreen(legacy: isLegacyFullScreen, priorWindowedFrame: window!.frame)
+    window!.ignoresAspectRatio = true
 
     videoView.videoLayer.suspend()
     // Let mpv decide the correct render region in full screen
@@ -1181,6 +1188,10 @@ class MainWindowController: PlayerWindowController {
 
   func windowDidEnterFullScreen(_ notification: Notification) {
     fsState.finishAnimating()
+
+    if usesSystemTitleBar, let window = window, let screen = window.screen, window.frame != screen.frame {
+      window.setFrame(screen.frame, display: true)
+    }
 
     titleTextField?.alphaValue = 1
     removeStandardButtonsFromFadeableViews()
@@ -1244,7 +1255,8 @@ class MainWindowController: PlayerWindowController {
   }
 
   func windowDidExitFullScreen(_ notification: Notification) {
-    if AccessibilityPreferences.motionReductionEnabled {
+    window!.ignoresAspectRatio = false
+    if AccessibilityPreferences.motionReductionEnabled || usesSystemTitleBar {
       // When animation is not used exiting full screen does not restore the previous size of the
       // window. Restore it now.
       window!.setFrame(fsState.priorWindowedFrame!, display: true, animate: false)

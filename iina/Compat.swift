@@ -230,6 +230,8 @@ extension URLComponents {
 // MARK: - Video window geometry
 
 extension NSWindow {
+  private static var aspectRatioKey = 0
+  private static var ignoresAspectRatioKey = 0
   private static let titledMask: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable]
 
   /// The area the video occupies in a window with the given frame.
@@ -246,12 +248,33 @@ extension NSWindow {
 
   /// Aspect ratio of the area showing the video.
   var videoAspectRatio: NSSize {
-    get { usesSystemTitleBar ? contentAspectRatio : aspectRatio }
+    get {
+      guard usesSystemTitleBar else { return aspectRatio }
+      return (objc_getAssociatedObject(self, &NSWindow.aspectRatioKey) as? NSValue)?.sizeValue ?? contentAspectRatio
+    }
     set {
       if usesSystemTitleBar {
-        contentAspectRatio = newValue
+        objc_setAssociatedObject(self, &NSWindow.aspectRatioKey, NSValue(size: newValue), .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        if !ignoresAspectRatio { contentAspectRatio = newValue }
       } else {
         aspectRatio = newValue
+      }
+    }
+  }
+
+  /// Whether the window can have any shape. Without this AppKit keeps the aspect ratio in full
+  /// screen too, and shows its own background around the window.
+  var ignoresAspectRatio: Bool {
+    get { objc_getAssociatedObject(self, &NSWindow.ignoresAspectRatioKey) != nil }
+    set {
+      guard usesSystemTitleBar, newValue != ignoresAspectRatio else { return }
+      let ratio = videoAspectRatio
+      objc_setAssociatedObject(self, &NSWindow.ignoresAspectRatioKey, newValue ? true : nil, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+      if newValue {
+        objc_setAssociatedObject(self, &NSWindow.aspectRatioKey, NSValue(size: ratio), .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        contentResizeIncrements = NSSize(width: 1, height: 1)  // replaces the aspect ratio
+      } else {
+        contentAspectRatio = ratio
       }
     }
   }
