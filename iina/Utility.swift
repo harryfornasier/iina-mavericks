@@ -569,7 +569,7 @@ class Utility {
   }
 
   static func resolveURLs(_ urls: [URL]) -> [URL] {
-    return urls.map { (try? URL(resolvingAliasFileAt: $0)) ?? $0 }
+    return urls.map { $0.resolvingAlias ?? $0 }
   }
 
 }

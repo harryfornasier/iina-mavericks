@@ -200,6 +200,18 @@ class CancellableTask {
 
 // MARK: - URL
 
+extension URL {
+  /// The file an alias points to, or `nil` if it can't be found.
+  /// Same as `URL(resolvingAliasFileAt:)`, which was introduced in 10.10.
+  var resolvingAlias: URL? {
+    if #available(macOS 10.10, *) { return try? URL(resolvingAliasFileAt: self) }
+    guard isFileURL, (try? resourceValues(forKeys: [.isAliasFileKey]))?.isAliasFile == true,
+      let bookmark = try? URL.bookmarkData(withContentsOf: self) else { return nil }
+    var isStale = false
+    return try? URL(resolvingBookmarkData: bookmark, options: [], relativeTo: nil, bookmarkDataIsStale: &isStale)
+  }
+}
+
 extension URLComponents {
   /// Decoded query parameters. Same as `queryItems`, which was introduced in 10.10.
   var queryPairs: [(name: String, value: String)]? {

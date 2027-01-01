@@ -102,6 +102,31 @@ static void loadView(NSViewController *self, SEL _cmd) {
   [self.view addSubview:observer];
 }
 
+static void (*originalReportException)(id, SEL, NSException *);
+
+/// AppKit catches exceptions in event handlers and only logs them, so a call to a method that
+/// 10.9 doesn't have looks like a click that does nothing. Show the first one instead.
+static void reportException(NSApplication *self, SEL _cmd, NSException *exception) {
+  originalReportException(self, _cmd, exception);
+
+  NSArray *symbols = exception.callStackSymbols ?: @[];
+  NSString *details = [NSString stringWithFormat:@"%@: %@\n\n%@\n", exception.name, exception.reason,
+                       [symbols componentsJoinedByString:@"\n"]];
+  NSString *path = [@"~/Library/Logs/IINA-error.txt" stringByExpandingTildeInPath];
+
+  static BOOL reported = NO;
+  if (reported) return;
+  reported = YES;
+  [details writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  dispatch_async(dispatch_get_main_queue(), ^{
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.messageText = @"IINA ran into a problem";
+    alert.informativeText = [NSString stringWithFormat:@"%@\n\nDetails were saved to ~/Library/Logs/IINA-error.txt",
+                             exception.reason];
+    [alert runModal];
+  });
+}
+
 @interface IINAMavericksShims : NSObject
 @end
 
@@ -109,6 +134,11 @@ static void loadView(NSViewController *self, SEL _cmd) {
 
 + (void)load {
   if ([NSViewController instancesRespondToSelector:NSSelectorFromString(@"viewDidLoad")]) return;
+
+  Method report = class_getInstanceMethod([NSApplication class], @selector(reportException:));
+  originalReportException = (void (*)(id, SEL, NSException *))method_getImplementation(report);
+  method_setImplementation(report, (IMP)reportException);
+
   Method method = class_getInstanceMethod([NSViewController class], @selector(loadView));
   originalLoadView = (void (*)(id, SEL))method_getImplementation(method);
   method_setImplementation(method, (IMP)loadView);
