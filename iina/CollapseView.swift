@@ -30,7 +30,8 @@ class CollapseView: NSStackView {
     guard trigger == nil && contentView == nil else { return }
     findViews()
     guard let trigger = trigger as? NSControl, let _ = contentView else {
-      fatalError("FoldableView is not set up correctly.")
+      Logger.log("CollapseView is not set up correctly.", level: .error)
+      return
     }
 
     // try to get the state of the control

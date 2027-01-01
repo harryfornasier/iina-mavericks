@@ -79,9 +79,6 @@ class InspectorWindowController: NSWindowController, NSTableViewDelegate, NSTabl
 
     deleteButton.isEnabled = false
 
-    if #available(macOS 10.14, *) {} else {
-      window?.appearance = NSAppearance(named: .vibrantDark)
-    }
 
     updateInfo()
 

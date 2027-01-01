@@ -128,7 +128,7 @@ class QuickSettingViewController: NSViewController, NSTableViewDataSource, NSTab
   }
 
   override func viewDidLoad() {
-    super.viewDidLoad()
+    if #available(macOS 10.10, *) { super.viewDidLoad() }
     withAllTableViews { (view, _) in
       view.delegate = self
       view.dataSource = self
@@ -174,7 +174,7 @@ class QuickSettingViewController: NSViewController, NSTableViewDataSource, NSTab
   /** Do synchronization*/
   override func viewDidAppear() {
     // image sub
-    super.viewDidAppear()
+    if #available(macOS 10.10, *) { super.viewDidAppear() }
     updateControlsState()
   }
 

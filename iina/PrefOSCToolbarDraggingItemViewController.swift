@@ -31,7 +31,7 @@ class PrefOSCToolbarDraggingItemViewController: NSViewController, NSPasteboardWr
   }
 
   override func viewDidLoad() {
-    super.viewDidLoad()
+    if #available(macOS 10.10, *) { super.viewDidLoad() }
 
     iconImageView.image = buttonType.image()
     iconImageView.translatesAutoresizingMaskIntoConstraints = false

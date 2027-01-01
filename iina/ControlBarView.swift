@@ -8,7 +8,7 @@
 
 import Cocoa
 
-class ControlBarView: NSVisualEffectView {
+class ControlBarView: BackdropView {
 
   @IBOutlet weak var xConstraint: NSLayoutConstraint!
   @IBOutlet weak var yConstraint: NSLayoutConstraint!
@@ -45,7 +45,9 @@ class ControlBarView: NSVisualEffectView {
       if abs(newOrigin.x - xPosWhenCenter) <= 5 {
         newOrigin.x = xPosWhenCenter
         if !isAlignFeedbackSent {
-          NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .default)
+          if #available(macOS 10.11, *) {
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .default)
+          }
           isAlignFeedbackSent = true
         }
       } else {

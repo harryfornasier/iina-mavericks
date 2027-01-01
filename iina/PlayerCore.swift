@@ -89,9 +89,9 @@ class PlayerCore: NSObject {
   private var _touchBarSupport: Any?
 
   /// A dispatch queue for auto load feature.
-  let backgroundQueue = DispatchQueue(label: "IINAPlayerCoreTask", qos: .background)
-  let playlistQueue = DispatchQueue(label: "IINAPlaylistTask", qos: .utility)
-  let thumbnailQueue = DispatchQueue(label: "IINAPlayerCoreThumbnailTask", qos: .utility)
+  let backgroundQueue = DispatchQueue(label: "IINAPlayerCoreTask", importance: .background)
+  let playlistQueue = DispatchQueue(label: "IINAPlaylistTask", importance: .utility)
+  let thumbnailQueue = DispatchQueue(label: "IINAPlayerCoreThumbnailTask", importance: .utility)
 
   /**
    This ticket will be increased each time before a new task being submitted to `backgroundQueue`.
@@ -414,14 +414,14 @@ class PlayerCore: NSObject {
     mainWindow.playlistView.useCompactTabHeight = false
     // add back video view
     let mainWindowContentView = mainWindow.window!.contentView
-    miniPlayer.videoViewAspectConstraint?.isActive = false
+    miniPlayer.videoViewAspectConstraint?.active = false
     miniPlayer.videoViewAspectConstraint = nil
     mainWindow.videoView.removeFromSuperview()
     mainWindowContentView?.addSubview(mainWindow.videoView, positioned: .below, relativeTo: nil)
     ([.top, .bottom, .left, .right] as [NSLayoutConstraint.Attribute]).forEach { attr in
       mainWindow.videoViewConstraints[attr] = NSLayoutConstraint(item: mainWindow.videoView, attribute: attr, relatedBy: .equal,
                                                                  toItem: mainWindowContentView, attribute: attr, multiplier: 1, constant: 0)
-      mainWindow.videoViewConstraints[attr]!.isActive = true
+      mainWindow.videoViewConstraints[attr]!.active = true
     }
     // show main window
     if showMainWindow {
@@ -430,7 +430,7 @@ class PlayerCore: NSObject {
     // if aspect ratio is not set
     let (width, height) = originalVideoSize
     if width == 0 && height == 0 {
-      mainWindow.window?.aspectRatio = AppData.sizeWhenNoVideo
+      mainWindow.window?.videoAspectRatio = AppData.sizeWhenNoVideo
     }
     // hide mini player
     miniPlayer.window?.orderOut(nil)

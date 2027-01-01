@@ -14,7 +14,7 @@ class FilterWindowController: NSWindowController, NSWindowDelegate {
     return NSNib.Name("FilterWindowController")
   }
 
-  @objc let monospacedFont: NSFont = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+  @objc let monospacedFont: NSFont = NSFont.fixedDigits(ofSize: NSFont.systemFontSize)
 
   @IBOutlet weak var splitView: NSSplitView!
   @IBOutlet weak var splitViewUpperView: NSView!
@@ -399,14 +399,14 @@ class NewFilterSheetViewController: NSViewController, NSTableViewDelegate, NSTab
     Utility.quickConstraints(["H:|-4-[v]-4-|", "V:|-4-[v]-4-|"], ["v": stackView])
 
     let generateInputs: (String, FilterParameter) -> Void = { (name, param) in
-      stackView.addArrangedSubview(self.quickLabel(title: preset.localizedParamName(name)))
+      stackView.addView(self.quickLabel(title: preset.localizedParamName(name)), in: .top)
       let input = self.quickInput(param: param)
       // For preventing crash due to adding a filter with no name:
       if name == "name", preset.name.starts(with: "custom_"), let textField = input as? NSTextField {
         textField.delegate = self
         self.addButton.isEnabled = !textField.stringValue.isEmpty
       }
-      stackView.addArrangedSubview(input)
+      stackView.addView(input, in: .top)
       self.currentBindings[name] = input
     }
     if let paramOrder = preset.paramOrder {

@@ -28,8 +28,7 @@ class OpenURLWindowController: NSWindowController, NSTextFieldDelegate, NSContro
   override func windowDidLoad() {
     super.windowDidLoad()
     window?.isMovableByWindowBackground = true
-    window?.titlebarAppearsTransparent = true
-    window?.titleVisibility = .hidden
+    window?.extendContentBelowTitleBar()
     urlStackView.setVisibilityPriority(.notVisible, for: httpPrefixTextField)
     urlField.delegate = self
     ([.closeButton, .miniaturizeButton, .zoomButton] as [NSWindow.ButtonType]).forEach {
@@ -107,7 +106,7 @@ class OpenURLWindowController: NSWindowController, NSTextFieldDelegate, NSContro
     let (url, hasScheme) = getURL()
     if let url = url, let host = url.host {
       errorMessageLabel.isHidden = true
-      urlField.textColor = .labelColor
+      urlField.textColor = NSColor.primaryText
       openButton.isEnabled = true
       if hasScheme {
         urlStackView.setVisibilityPriority(.notVisible, for: httpPrefixTextField)

@@ -20,7 +20,7 @@ class MiniPlayerWindowController: PlayerWindowController, NSPopoverDelegate {
 
   @objc let monospacedFont: NSFont = {
     let fontSize = NSFont.systemFontSize(for: .mini)
-    return NSFont.monospacedDigitSystemFont(ofSize: fontSize, weight: .regular)
+    return NSFont.fixedDigits(ofSize: fontSize)
   }()
 
   override var videoView: VideoView {
@@ -30,9 +30,9 @@ class MiniPlayerWindowController: PlayerWindowController, NSPopoverDelegate {
   @IBOutlet weak var volumeButton: NSButton!
   @IBOutlet var volumePopover: NSPopover!
   @IBOutlet weak var volumeSliderView: NSView!
-  @IBOutlet weak var backgroundView: NSVisualEffectView!
+  @IBOutlet weak var backgroundView: BackdropView!
   @IBOutlet weak var closeButtonView: NSView!
-  @IBOutlet weak var closeButtonBackgroundViewVE: NSVisualEffectView!
+  @IBOutlet weak var closeButtonBackgroundViewVE: BackdropView!
   @IBOutlet weak var closeButtonBackgroundViewBox: NSBox!
   @IBOutlet weak var closeButtonVE: NSButton!
   @IBOutlet weak var backButtonVE: NSButton!
@@ -41,7 +41,7 @@ class MiniPlayerWindowController: PlayerWindowController, NSPopoverDelegate {
   @IBOutlet weak var videoWrapperView: NSView!
   @IBOutlet var videoWrapperViewBottomConstraint: NSLayoutConstraint!
   @IBOutlet var controlViewTopConstraint: NSLayoutConstraint!
-  @IBOutlet weak var playlistWrapperView: NSVisualEffectView!
+  @IBOutlet weak var playlistWrapperView: BackdropView!
   @IBOutlet weak var mediaInfoView: NSView!
   @IBOutlet weak var controlView: NSView!
   @IBOutlet weak var titleLabel: ScrollingTextField!
@@ -59,8 +59,8 @@ class MiniPlayerWindowController: PlayerWindowController, NSPopoverDelegate {
 
   private var originalWindowFrame: NSRect!
 
-  lazy var hideVolumePopover: DispatchWorkItem = {
-    DispatchWorkItem {
+  lazy var hideVolumePopover: CancellableTask = {
+    CancellableTask {
       self.volumePopover.animates = true
       self.volumePopover.performClose(self)
     }
@@ -75,10 +75,12 @@ class MiniPlayerWindowController: PlayerWindowController, NSPopoverDelegate {
 
     guard let window = window else { return }
 
-    window.styleMask = [.fullSizeContentView, .titled, .resizable, .closable]
+    window.styleMask = [.titled, .resizable, .closable]
+    window.extendContentBelowTitleBar()
     window.isMovableByWindowBackground = true
-    window.titleVisibility = .hidden
-    ([.closeButton, .miniaturizeButton, .zoomButton, .documentIconButton] as [NSWindow.ButtonType]).forEach {
+    // The system title bar can't be hidden on 10.9, so keep its buttons working there.
+    let unusedButtons: [NSWindow.ButtonType] = usesSystemTitleBar ? [] : [.closeButton, .miniaturizeButton, .zoomButton, .documentIconButton]
+    unusedButtons.forEach {
       let button = window.standardWindowButton($0)
       button?.isHidden = true
       // The close button, being obscured by standard buttons, won't respond to clicking when window is inactive.
@@ -91,14 +93,14 @@ class MiniPlayerWindowController: PlayerWindowController, NSPopoverDelegate {
 
     setToInitialWindowSize(display: false, animate: false)
 
-    controlViewTopConstraint.isActive = false
+    controlViewTopConstraint.active = false
 
     // tracking area
     let trackingView = NSView()
     trackingView.translatesAutoresizingMaskIntoConstraints = false
     window.contentView?.addSubview(trackingView, positioned: .above, relativeTo: nil)
     Utility.quickConstraints(["H:|[v]|"], ["v": trackingView])
-    NSLayoutConstraint.activate([
+    NSLayoutConstraint.enable([
       NSLayoutConstraint(item: trackingView, attribute: .bottom, relatedBy: .equal, toItem: backgroundView, attribute: .bottom, multiplier: 1, constant: 0),
       NSLayoutConstraint(item: trackingView, attribute: .top, relatedBy: .equal, toItem: videoWrapperView, attribute: .top, multiplier: 1, constant: 0)
     ])
@@ -131,23 +133,6 @@ class MiniPlayerWindowController: PlayerWindowController, NSPopoverDelegate {
     }
     volumeSlider.maxValue = Double(Preference.integer(for: .maxVolume))
     volumePopover.delegate = self
-  }
-
-  override internal func setMaterial(_ theme: Preference.Theme?) {
-    if #available(macOS 10.14, *) {
-      super.setMaterial(theme)
-      return
-    }
-    guard let window = window, let theme = theme else { return }
-
-    let (appearance, material) = Utility.getAppearanceAndMaterial(from: theme)
-
-    [backgroundView, closeButtonBackgroundViewVE, playlistWrapperView].forEach {
-      $0?.appearance = appearance
-      $0?.material = material
-    }
-
-    window.appearance = appearance
   }
 
   // MARK: - Mouse / Trackpad events
@@ -315,11 +300,11 @@ class MiniPlayerWindowController: PlayerWindowController, NSPopoverDelegate {
 
   func updateVideoViewAspectConstraint(withAspect aspect: CGFloat) {
     if let constraint = videoViewAspectConstraint {
-      constraint.isActive = false
+      constraint.active = false
     }
     videoViewAspectConstraint = NSLayoutConstraint(item: videoView, attribute: .width, relatedBy: .equal,
                                                    toItem: videoView, attribute: .height, multiplier: aspect, constant: 0)
-    videoViewAspectConstraint?.isActive = true
+    videoViewAspectConstraint?.active = true
   }
 
   func setToInitialWindowSize(display: Bool = true, animate: Bool = true) {
@@ -337,7 +322,7 @@ class MiniPlayerWindowController: PlayerWindowController, NSPopoverDelegate {
 
   func handleVolumePopover(_ isTrackpadBegan: Bool, _ isTrackpadEnd: Bool, _ isMouse: Bool) {
     hideVolumePopover.cancel()
-    hideVolumePopover = DispatchWorkItem {
+    hideVolumePopover = CancellableTask {
       self.volumePopover.animates = true
       self.volumePopover.performClose(self)
     }
@@ -346,7 +331,7 @@ class MiniPlayerWindowController: PlayerWindowController, NSPopoverDelegate {
        volumePopover.animates = false
        volumePopover.show(relativeTo: volumeButton.bounds, of: volumeButton, preferredEdge: .minY)
      } else if isTrackpadEnd {
-       DispatchQueue.main.asyncAfter(deadline: .now(), execute: hideVolumePopover)
+       hideVolumePopover.schedule()
      } else if isMouse {
        // if it's a mouse, simply show popover then hide after a while when user stops scrolling
        if !volumePopover.isShown {
@@ -354,7 +339,7 @@ class MiniPlayerWindowController: PlayerWindowController, NSPopoverDelegate {
          volumePopover.show(relativeTo: volumeButton.bounds, of: volumeButton, preferredEdge: .minY)
        }
        let timeout = Preference.double(for: .osdAutoHideTimeout)
-       DispatchQueue.main.asyncAfter(deadline: .now() + timeout, execute: hideVolumePopover)
+       hideVolumePopover.schedule(after: timeout)
      }
   }
 
@@ -382,8 +367,8 @@ class MiniPlayerWindowController: PlayerWindowController, NSPopoverDelegate {
   @IBAction func toggleVideoView(_ sender: Any) {
     guard let window = window else { return }
     isVideoVisible = !isVideoVisible
-    videoWrapperViewBottomConstraint.isActive = isVideoVisible
-    controlViewTopConstraint.isActive = !isVideoVisible
+    videoWrapperViewBottomConstraint.active = isVideoVisible
+    controlViewTopConstraint.active = !isVideoVisible
     closeButtonBackgroundViewVE.isHidden = !isVideoVisible
     closeButtonBackgroundViewBox.isHidden = isVideoVisible
     let videoViewHeight = round(videoView.frame.height)
@@ -422,7 +407,7 @@ class MiniPlayerWindowController: PlayerWindowController, NSPopoverDelegate {
   // MARK: - Utils
 
   private func normalWindowHeight() -> CGFloat {
-    return 72 + (isVideoVisible ? videoWrapperView.frame.height : 0)
+    return 72 + (isVideoVisible ? videoWrapperView.frame.height : 0) + (window?.titleBarInset ?? 0)
   }
 
   internal override func handleIINACommand(_ cmd: IINACommand) {

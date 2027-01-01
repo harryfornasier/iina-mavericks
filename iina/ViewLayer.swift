@@ -14,7 +14,7 @@ class ViewLayer: CAOpenGLLayer {
 
   weak var videoView: VideoView!
 
-  lazy var mpvGLQueue = DispatchQueue(label: "com.colliderli.iina.mpvgl", qos: .userInteractive)
+  lazy var mpvGLQueue = DispatchQueue(label: "com.colliderli.iina.mpvgl", importance: .userInteractive)
   var blocked = false
 
   private var fbo: GLint = 1

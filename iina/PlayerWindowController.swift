@@ -164,7 +164,7 @@ class PlayerWindowController: NSWindowController, NSWindowDelegate {
     menuActionHandler.nextResponder = responder
     
     window.initialFirstResponder = nil
-    window.titlebarAppearsTransparent = true
+    if #available(macOS 10.10, *) { window.titlebarAppearsTransparent = true }
     
     setMaterial(Preference.enum(for: .themeMaterial))
     

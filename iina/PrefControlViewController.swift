@@ -36,7 +36,7 @@ class PrefControlViewController: PreferenceViewController, PreferenceWindowEmbed
   override func viewDidLoad() {
     super.viewDidLoad()
 
-    forceTouchLabel.widthAnchor.constraint(equalTo: scrollVerticallyLabel.widthAnchor, multiplier: 1).isActive = true
+    forceTouchLabel.pin(.width, to: scrollVerticallyLabel)
   }
 
 }

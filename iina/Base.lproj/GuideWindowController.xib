@@ -40,7 +40,7 @@
                                             <rect key="frame" x="14" y="53" width="330" height="32"/>
                                             <textFieldCell key="cell" alignment="center" title="Failed to load highlights. Please visit our website https://iina.io for more information." id="oaH-Na-skD">
                                                 <font key="font" usesAppearanceFont="YES"/>
-                                                <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
+                                                <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
                                                 <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>
                                             </textFieldCell>
                                         </textField>
@@ -67,7 +67,7 @@
                                 <constraints>
                                     <constraint firstAttribute="width" constant="360" id="lYd-gK-JUY"/>
                                 </constraints>
-                                <color key="borderColor" name="tertiaryLabelColor" catalog="System" colorSpace="catalog"/>
+                                <color key="borderColor" name="disabledControlTextColor" catalog="System" colorSpace="catalog"/>
                                 <color key="fillColor" name="windowBackgroundColor" catalog="System" colorSpace="catalog"/>
                             </box>
                         </subviews>
@@ -83,7 +83,7 @@
                     <customView translatesAutoresizingMaskIntoConstraints="NO" id="pxh-av-YlG">
                         <rect key="frame" x="0.0" y="0.0" width="740" height="48"/>
                         <subviews>
-                            <visualEffectView blendingMode="behindWindow" material="titlebar" state="followsWindowActiveState" translatesAutoresizingMaskIntoConstraints="NO" id="AIT-ym-6Ds">
+                            <customView translatesAutoresizingMaskIntoConstraints="NO" id="AIT-ym-6Ds" customClass="BackdropView" customModule="IINA" customModuleProvider="target">
                                 <rect key="frame" x="0.0" y="0.0" width="740" height="48"/>
                                 <subviews>
                                     <button verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="Tcg-UF-mNa">
@@ -105,7 +105,7 @@
                                     <constraint firstItem="Tcg-UF-mNa" firstAttribute="centerX" secondItem="AIT-ym-6Ds" secondAttribute="centerX" id="C30-ER-yf3"/>
                                     <constraint firstItem="Tcg-UF-mNa" firstAttribute="centerY" secondItem="AIT-ym-6Ds" secondAttribute="centerY" id="HP1-F5-9RP"/>
                                 </constraints>
-                            </visualEffectView>
+                            </customView>
                         </subviews>
                         <constraints>
                             <constraint firstAttribute="bottom" secondItem="AIT-ym-6Ds" secondAttribute="bottom" id="08n-WC-jmt"/>

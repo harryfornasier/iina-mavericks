@@ -46,7 +46,7 @@ class MPVController: NSObject {
   var mpvClientName: UnsafePointer<CChar>!
   var mpvVersion: String!
 
-  lazy var queue = DispatchQueue(label: "com.colliderli.iina.controller", qos: .userInitiated)
+  lazy var queue = DispatchQueue(label: "com.colliderli.iina.controller", importance: .userInitiated)
 
   unowned let player: PlayerCore
 
@@ -347,7 +347,7 @@ class MPVController: NSObject {
     // Set options that can be override by user's config. mpv will log user config when initialize,
     // so we put them here.
     chkErr(mpv_set_property_string(mpv, MPVOption.Video.vo, "libmpv"))
-    chkErr(mpv_set_property_string(mpv, MPVOption.Window.keepaspect, "no"))
+    chkErr(mpv_set_property_string(mpv, MPVOption.Window.keepaspect, usesSystemTitleBar ? "yes" : "no"))
     chkErr(mpv_set_property_string(mpv, MPVOption.Video.gpuHwdecInterop, "auto"))
 
     // get version

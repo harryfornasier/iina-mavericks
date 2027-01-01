@@ -46,7 +46,7 @@ class PrefCodecViewController: PreferenceViewController, PreferenceWindowEmbedda
   }
 
   override func viewWillAppear() {
-    super.viewWillAppear()
+    if #available(macOS 10.10, *) { super.viewWillAppear() }
 
     audioDevicePopUp.removeAllItems()
     let audioDevices = PlayerCore.active.getAudioDevices()

@@ -99,12 +99,12 @@ extension MainWindowController {
     // fit screen
     case 3:
       window.center()
-      newFrame = window.frame.centeredResize(to: window.frame.size.shrink(toSize: screenFrame.size))
+      newFrame = window.frame(forVideoRect: window.videoRect(forFrame: window.frame).centeredResize(to: window.videoRect(forFrame: window.frame).size.shrink(toSize: window.videoRect(forFrame: screenFrame).size)))
     // bigger size
     case 10, 11:
       let newWidth = window.frame.width + scaleStep * (size == 10 ? -1 : 1)
-      let newHeight = newWidth / (window.aspectRatio.width / window.aspectRatio.height)
-      newFrame = window.frame.centeredResize(to: NSSize(width: newWidth, height: newHeight).satisfyMinSizeWithSameAspectRatio(minSize))
+      let newHeight = newWidth / (window.videoAspectRatio.width / window.videoAspectRatio.height)
+      newFrame = window.frame(forVideoRect: window.videoRect(forFrame: window.frame).centeredResize(to: NSSize(width: newWidth, height: newHeight).satisfyMinSizeWithSameAspectRatio(minSize)))
     default:
       return
     }

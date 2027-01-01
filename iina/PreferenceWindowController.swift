@@ -123,7 +123,7 @@ class PreferenceWindowController: NSWindowController {
   private var lastString: String = ""
   private var currentCompletionResults: [Trie.ReturnValue] = []
 
-  private let indexingQueue = DispatchQueue(label: "IINAPreferenceIndexingTask", qos: .userInitiated)
+  private let indexingQueue = DispatchQueue(label: "IINAPreferenceIndexingTask", importance: .userInitiated)
   private var isIndexing: Bool = true
 
   @IBOutlet weak var searchField: NSSearchField!
@@ -151,8 +151,7 @@ class PreferenceWindowController: NSWindowController {
   override func windowDidLoad() {
     super.windowDidLoad()
 
-    window?.titlebarAppearsTransparent = true
-    window?.titleVisibility = .hidden
+    window?.extendContentBelowTitleBar()
     window?.isMovableByWindowBackground = true
 
     tableView.delegate = self
@@ -160,7 +159,8 @@ class PreferenceWindowController: NSWindowController {
     completionTableView.delegate = self
     completionTableView.dataSource = self
 
-    contentViewBottomConstraint = contentView.bottomAnchor.constraint(equalTo: contentView.superview!.bottomAnchor)
+    contentViewBottomConstraint = NSLayoutConstraint(item: contentView!, attribute: .bottom, relatedBy: .equal,
+                                                     toItem: contentView.superview!, attribute: .bottom, multiplier: 1, constant: 0)
 
     let labelDict = [String: [String: [String]]](uniqueKeysWithValues:  [
       ["general", "PrefGeneralViewController"],
@@ -249,7 +249,7 @@ class PreferenceWindowController: NSWindowController {
     Utility.quickConstraints(["H:|-20-[v]-20-|", "V:|-28-[v]-28-|"], ["v": vc.view])
 
     let isScrollable = vc.preferenceContentIsScrollable
-    contentViewBottomConstraint?.isActive = !isScrollable
+    contentViewBottomConstraint?.active = !isScrollable
     scrollView.verticalScrollElasticity = isScrollable ? .allowed : .none
     // scroll to top
     scrollView.documentView?.scroll(.zero)
@@ -316,7 +316,7 @@ class PreferenceWindowController: NSWindowController {
 
   private func getTitle(from view: NSView) -> String? {
     if let label = view as? NSTextField,
-      !label.isEditable, label.textColor == .labelColor,
+      !label.isEditable, label.textColor == NSColor.primaryText,
       !label.identifierStartsWith("AccessoryLabel"), !label.identifierStartsWith("Trigger") {
       return label.stringValue
     } else if let button = view as? NSButton,

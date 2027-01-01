@@ -397,8 +397,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     if host == "open" || host == "weblink" {
       // open a file or link
-      guard let queries = parsed.queryItems else { return }
-      let queryDict = [String: String](uniqueKeysWithValues: queries.map { ($0.name, $0.value ?? "") })
+      guard let queries = parsed.queryPairs else { return }
+      let queryDict = [String: String](uniqueKeysWithValues: queries.map { ($0.name, $0.value) })
 
       // url
       guard let urlValue = queryDict["url"], !urlValue.isEmpty else {
@@ -517,7 +517,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
   }
 
   @IBAction func showHighlights(_ sender: AnyObject) {
-    guideWindow.show(pages: [.highlights])
+    if #available(macOS 10.10, *) {
+      guideWindow.show(pages: [.highlights])
+    } else {
+      NSWorkspace.shared.open(URL(string: AppData.websiteLink)!)
+    }
   }
 
   @IBAction func helpAction(_ sender: AnyObject) {

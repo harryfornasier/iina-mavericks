@@ -13,7 +13,7 @@ fileprivate extension NSColor {
     if #available(macOS 10.14, *) {
       return NSColor(named: .playlistProgressBar)!
     } else {
-      return NSColor(calibratedWhite: 1, alpha: 0.6)
+      return NSColor(calibratedWhite: 0.3, alpha: 0.6)
     }
   }()
 }

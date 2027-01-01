@@ -41,7 +41,7 @@ class SubChooseViewController: NSViewController {
   }
 
   override func viewDidLoad() {
-    super.viewDidLoad()
+    if #available(macOS 10.10, *) { super.viewDidLoad() }
 
     tableView.delegate = self
     tableView.dataSource = self

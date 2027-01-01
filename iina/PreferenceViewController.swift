@@ -17,7 +17,7 @@ class PreferenceViewController: NSViewController {
   }
 
   override func viewDidLoad() {
-    super.viewDidLoad()
+    if #available(macOS 10.10, *) { super.viewDidLoad() }
 
     let views = sectionViews.flatMap { [$0, NSBox.horizontalLine()] }.dropLast()
 

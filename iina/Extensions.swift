@@ -461,7 +461,7 @@ extension NSTextField {
 
   func setHTMLValue(_ html: String) {
     let font = self.font ?? NSFont.systemFont(ofSize: NSFont.systemFontSize)
-    let color = self.textColor ?? NSColor.labelColor
+    let color = self.textColor ?? NSColor.primaryText
     let style = String(format: "<style>body{font-family: '%@'; font-size:%fpx;}</style>", font.fontName, font.pointSize)
     if let data = (style + html).data(using: .utf8), let string = NSMutableAttributedString(html: data, options: [.textEncodingName: "utf8"], documentAttributes: nil) {
       string.enumerateAttributes(in: NSMakeRange(0, string.length) , options: []) { attrs, range, _ in
@@ -536,17 +536,6 @@ extension NSImage {
 }
 
 
-extension NSVisualEffectView {
-  func roundCorners(withRadius cornerRadius: CGFloat) {
-    if #available(macOS 10.14, *) {
-      maskImage = .maskImage(cornerRadius: cornerRadius)
-    } else {
-      layer?.cornerRadius = cornerRadius
-    }
-  }
-}
-
-
 extension NSBox {
   static func horizontalLine() -> NSBox {
     let box = NSBox(frame: NSRect(origin: .zero, size: NSSize(width: 100, height: 1)))
@@ -596,7 +585,8 @@ extension NSAppearance {
     if #available(macOS 10.14, *) {
       return name == .darkAqua || name == .vibrantDark || name == .accessibilityHighContrastDarkAqua || name == .accessibilityHighContrastVibrantDark
     } else {
-      return name == .vibrantDark
+      // Only the light theme is supported before 10.14
+      return false
     }
   }
 }

@@ -26,35 +26,35 @@ fileprivate extension NSColor {
     if #available(macOS 10.14, *) {
       return NSColor(named: .initialWindowActionButtonBackgroundHover)!
     } else {
-      return NSColor(calibratedWhite: 0, alpha: 0.25)
+      return NSColor(calibratedWhite: 0, alpha: 0.1)
     }
   }()
   static let initialWindowActionButtonBackgroundPressed: NSColor = {
     if #available(macOS 10.14, *) {
       return NSColor(named: .initialWindowActionButtonBackgroundPressed)!
     } else {
-      return NSColor(calibratedWhite: 0, alpha: 0.35)
+      return NSColor(calibratedWhite: 0, alpha: 0.2)
     }
   }()
   static let initialWindowLastFileBackground: NSColor = {
     if #available(macOS 10.14, *) {
       return NSColor(named: .initialWindowLastFileBackground)!
     } else {
-      return NSColor(calibratedWhite: 1, alpha: 0.1)
+      return NSColor(calibratedWhite: 0, alpha: 0.08)
     }
   }()
   static let initialWindowLastFileBackgroundHover: NSColor = {
     if #available(macOS 10.14, *) {
       return NSColor(named: .initialWindowLastFileBackgroundHover)!
     } else {
-      return NSColor(calibratedWhite: 0.5, alpha: 0.1)
+      return NSColor(calibratedWhite: 0, alpha: 0.14)
     }
   }()
   static let initialWindowLastFileBackgroundPressed: NSColor = {
     if #available(macOS 10.14, *) {
       return NSColor(named: .initialWindowLastFileBackgroundPressed)!
     } else {
-      return NSColor(calibratedWhite: 0, alpha: 0.1)
+      return NSColor(calibratedWhite: 0, alpha: 0.2)
     }
   }()
   static let initialWindowBetaLabel: NSColor = {
@@ -109,7 +109,7 @@ class InitialWindowController: NSWindowController {
   @IBOutlet weak var recentFilesTableView: NSTableView!
   @IBOutlet weak var appIcon: NSImageView!
   @IBOutlet weak var versionLabel: NSTextField!
-  @IBOutlet weak var visualEffectView: NSVisualEffectView!
+  @IBOutlet weak var visualEffectView: BackdropView!
   @IBOutlet weak var leftOverlayView: NSView!
   @IBOutlet weak var mainView: NSView!
   @IBOutlet weak var betaIndicatorView: BetaIndicatorView!
@@ -155,8 +155,7 @@ class InitialWindowController: NSWindowController {
     super.windowDidLoad()
     loaded = true
 
-    window?.titlebarAppearsTransparent = true
-    window?.titleVisibility = .hidden
+    window?.extendContentBelowTitleBar()
     window?.isMovableByWindowBackground = true
 
     window?.contentView?.registerForDraggedTypes([.nsFilenames, .nsURL, .string])
@@ -199,9 +198,7 @@ class InitialWindowController: NSWindowController {
         leftOverlayView.layer = gradientLayer
       }
     } else {
-      window.appearance = NSAppearance(named: .vibrantDark)
-      mainView.layer?.backgroundColor = CGColor(gray: 0.1, alpha: 1)
-      visualEffectView.material = .ultraDark
+      mainView.layer?.backgroundColor = CGColor(gray: 0.97, alpha: 1)
     }
   }
 

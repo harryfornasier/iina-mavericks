@@ -424,7 +424,7 @@ class Utility {
   static func quickConstraints(_ constraints: [String], _ views: [String: NSView]) {
     constraints.forEach { c in
       let cc = NSLayoutConstraint.constraints(withVisualFormat: c, options: [], metrics: nil, views: views)
-      NSLayoutConstraint.activate(cc)
+      NSLayoutConstraint.enable(cc)
     }
   }
 
@@ -448,20 +448,6 @@ class Utility {
       return VideoTime(progress)
     } else {
       return nil
-    }
-  }
-
-  @available(macOS, deprecated: 10.14, message: "Use the system appearance-based APIs instead.")
-  static func getAppearanceAndMaterial(from theme: Preference.Theme) -> (NSAppearance?, NSVisualEffectView.Material) {
-    switch theme {
-    case .ultraDark:
-      return (NSAppearance(named: .vibrantDark), .ultraDark)
-    case .light:
-      return (NSAppearance(named: .vibrantLight), .light)
-    case .mediumLight:
-      return (NSAppearance(named: .vibrantLight), .mediumLight)
-    default:
-      return (NSAppearance(named: .vibrantDark), .dark)
     }
   }
 

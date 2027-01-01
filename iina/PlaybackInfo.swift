@@ -198,7 +198,7 @@ class PlaybackInfo {
   // Queue dedicated to providing serialized access to class data shared between threads.
   // Data is accessed by the main thread, therefore the QOS for the queue must not be too low
   // to avoid blocking the main thread for an extended period of time.
-  private let lockQueue = DispatchQueue(label: "IINAPlaybackInfoLock", qos: .userInitiated)
+  private let lockQueue = DispatchQueue(label: "IINAPlaybackInfoLock", importance: .userInitiated)
 
   func calculateTotalDuration() -> Double? {
     lockQueue.sync {

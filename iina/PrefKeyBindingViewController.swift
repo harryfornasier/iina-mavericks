@@ -58,7 +58,7 @@ class PrefKeyBindingViewController: NSViewController, PreferenceWindowEmbeddable
   @IBOutlet var mappingController: NSArrayController!
 
   override func viewDidLoad() {
-    super.viewDidLoad()
+    if #available(macOS 10.10, *) { super.viewDidLoad() }
 
     kbTableView.delegate = self
     kbTableView.doubleAction = Preference.bool(for: .displayKeyBindingRawValues) ? nil : #selector(editRow)

@@ -79,7 +79,7 @@ class PlaylistViewController: NSViewController, NSTableViewDataSource, NSTableVi
   }
 
   override func viewDidLoad() {
-    super.viewDidLoad()
+    if #available(macOS 10.10, *) { super.viewDidLoad() }
     withAllTableViews { (view) in
       view.dataSource = self
     }
@@ -491,7 +491,7 @@ class PlaylistViewController: NSViewController, NSTableViewDataSource, NSTableVi
           cellView.setTitle(filename)
         }
         // playback progress and duration
-        cellView.durationLabel.font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
+        cellView.durationLabel.font = NSFont.fixedDigits(ofSize: NSFont.smallSystemFontSize)
         cellView.durationLabel.stringValue = ""
         player.playlistQueue.async {
           if let (artist, title) = getCachedMetadata() {

@@ -20,6 +20,7 @@ fileprivate let isMacOS11: Bool = {
 }()
 
 fileprivate let TitleBarHeightNormal: CGFloat = {
+  if usesSystemTitleBar { return 0 }
   if #available(macOS 10.16, *) {
     return 28
   } else {
@@ -28,7 +29,7 @@ fileprivate let TitleBarHeightNormal: CGFloat = {
 }()
 fileprivate let TitleBarHeightWithOSC: CGFloat = TitleBarHeightNormal + 24 + 10
 fileprivate let TitleBarHeightWithOSCInFullScreen: CGFloat = 24 + 10
-fileprivate let OSCTopMainViewMarginTop: CGFloat = 26
+fileprivate let OSCTopMainViewMarginTop: CGFloat = usesSystemTitleBar ? 6 : 26
 fileprivate let OSCTopMainViewMarginTopInFullScreen: CGFloat = 6
 
 fileprivate let SettingsWidth: CGFloat = 360
@@ -58,7 +59,7 @@ class MainWindowController: PlayerWindowController {
 
   @objc let monospacedFont: NSFont = {
     let fontSize = NSFont.systemFontSize(for: .small)
-    return NSFont.monospacedDigitSystemFont(ofSize: fontSize, weight: .regular)
+    return NSFont.fixedDigits(ofSize: fontSize)
   }()
 
   // MARK: - Constants
@@ -94,6 +95,7 @@ class MainWindowController: PlayerWindowController {
   /** The control view for interactive mode. */
   var cropSettingsView: CropBoxViewController?
 
+  @available(macOS 10.10, *)
   private lazy var magnificationGestureRecognizer: NSMagnificationGestureRecognizer = {
     return NSMagnificationGestureRecognizer(target: self, action: #selector(MainWindowController.handleMagnifyGesture(recognizer:)))
   }()
@@ -395,7 +397,8 @@ class MainWindowController: PlayerWindowController {
     }
   }
 
-  var titlebarAccesoryViewController: NSTitlebarAccessoryViewController!
+  /// The controller of `titlebarAccessoryView`. Always `nil` on 10.9.
+  private var titlebarAccessoryController: NSViewController?
   @IBOutlet var titlebarAccessoryView: NSView!
 
   /** Current OSC view. */
@@ -409,25 +412,25 @@ class MainWindowController: PlayerWindowController {
   @IBOutlet weak var fragControlViewMiddleButtons1Constraint: NSLayoutConstraint!
   @IBOutlet weak var fragControlViewMiddleButtons2Constraint: NSLayoutConstraint!
 
-  @IBOutlet weak var titleBarView: NSVisualEffectView!
+  @IBOutlet weak var titleBarView: BackdropView!
   @IBOutlet weak var titleBarBottomBorder: NSBox!
   @IBOutlet weak var titlebarOnTopButton: NSButton!
 
   @IBOutlet weak var controlBarFloating: ControlBarView!
-  @IBOutlet weak var controlBarBottom: NSVisualEffectView!
+  @IBOutlet weak var controlBarBottom: BackdropView!
   @IBOutlet weak var timePreviewWhenSeek: NSTextField!
   @IBOutlet weak var leftArrowButton: NSButton!
   @IBOutlet weak var rightArrowButton: NSButton!
   @IBOutlet weak var settingsButton: NSButton!
   @IBOutlet weak var playlistButton: NSButton!
-  @IBOutlet weak var sideBarView: NSVisualEffectView!
+  @IBOutlet weak var sideBarView: BackdropView!
   @IBOutlet weak var bottomView: NSView!
-  @IBOutlet weak var bufferIndicatorView: NSVisualEffectView!
+  @IBOutlet weak var bufferIndicatorView: BackdropView!
   @IBOutlet weak var bufferProgressLabel: NSTextField!
   @IBOutlet weak var bufferSpin: NSProgressIndicator!
   @IBOutlet weak var bufferDetailLabel: NSTextField!
   @IBOutlet var thumbnailPeekView: ThumbnailPeekView!
-  @IBOutlet weak var additionalInfoView: NSVisualEffectView!
+  @IBOutlet weak var additionalInfoView: BackdropView!
   @IBOutlet weak var additionalInfoLabel: NSTextField!
   @IBOutlet weak var additionalInfoStackView: NSStackView!
   @IBOutlet weak var additionalInfoTitle: NSTextField!
@@ -450,13 +453,13 @@ class MainWindowController: PlayerWindowController {
   @IBOutlet weak var leftArrowLabel: NSTextField!
   @IBOutlet weak var rightArrowLabel: NSTextField!
 
-  @IBOutlet weak var osdVisualEffectView: NSVisualEffectView!
+  @IBOutlet weak var osdVisualEffectView: BackdropView!
   @IBOutlet weak var osdStackView: NSStackView!
   @IBOutlet weak var osdLabel: NSTextField!
   @IBOutlet weak var osdAccessoryText: NSTextField!
   @IBOutlet weak var osdAccessoryProgress: NSProgressIndicator!
 
-  @IBOutlet weak var pipOverlayView: NSVisualEffectView!
+  @IBOutlet weak var pipOverlayView: BackdropView!
 
   lazy var subPopoverView = playlistView.subPopover?.contentViewController?.view
 
@@ -483,7 +486,7 @@ class MainWindowController: PlayerWindowController {
 
     guard let window = window else { return }
 
-    window.styleMask.insert(.fullSizeContentView)
+    window.extendContentBelowTitleBar(hidesTitle: false)
 
     // need to deal with control bar, so we handle it manually
     // w.isMovableByWindowBackground  = true
@@ -493,19 +496,22 @@ class MainWindowController: PlayerWindowController {
 
     titleBarView.layerContentsRedrawPolicy = .onSetNeedsDisplay
 
-    titlebarAccesoryViewController = NSTitlebarAccessoryViewController()
-    titlebarAccesoryViewController.view = titlebarAccessoryView
-    titlebarAccesoryViewController.layoutAttribute = .right
-    window.addTitlebarAccessoryViewController(titlebarAccesoryViewController)
+    if #available(macOS 10.10, *) {
+      let controller = NSTitlebarAccessoryViewController()
+      controller.view = titlebarAccessoryView
+      controller.layoutAttribute = .right
+      titlebarAccessoryController = controller
+    }
+    addTitlebarAccessory()
     updateOnTopIcon()
 
     // size
-    window.minSize = minSize
+    window.minVideoSize = minSize
     if let wf = windowFrameFromGeometry() {
       window.setFrame(wf, display: false)
     }
 
-    window.aspectRatio = AppData.sizeWhenNoVideo
+    window.videoAspectRatio = AppData.sizeWhenNoVideo
 
     // sidebar views
     sideBarView.isHidden = true
@@ -521,18 +527,20 @@ class MainWindowController: PlayerWindowController {
     updateArrowButtonImage()
 
     // fade-able views
-    fadeableViews.append(contentsOf: standardWindowButtons as [NSView])
+    addBackStandardButtonsToFadeableViews()
     fadeableViews.append(titleBarView)
     fadeableViews.append(titlebarAccessoryView)
 
     // video view
     guard let cv = window.contentView else { return }
     cv.autoresizesSubviews = false
+    // Controls overlap the video layer. Before 10.10 that only works if they share one layer tree.
+    if usesSystemTitleBar { cv.wantsLayer = true }
     addVideoViewToWindow()
     window.setIsVisible(true)
 
     // gesture recognizer
-    cv.addGestureRecognizer(magnificationGestureRecognizer)
+    if #available(macOS 10.10, *) { cv.addGestureRecognizer(magnificationGestureRecognizer) }
 
     player.initVideo()
 
@@ -553,9 +561,6 @@ class MainWindowController: PlayerWindowController {
       titleBarBottomBorder.fillColor = NSColor(named: .titleBarBorder)!
     }
     cachedScreenCount = NSScreen.screens.count
-    [titleBarView, osdVisualEffectView, controlBarBottom, controlBarFloating, sideBarView, osdVisualEffectView, pipOverlayView].forEach {
-      $0?.state = .active
-    }
     // hide other views
     osdVisualEffectView.isHidden = true
     osdVisualEffectView.roundCorners(withRadius: 10)
@@ -597,30 +602,6 @@ class MainWindowController: PlayerWindowController {
     }
   }
 
-  /** Set material for OSC and title bar */
-  override internal func setMaterial(_ theme: Preference.Theme?) {
-    if #available(macOS 10.14, *) {
-      super.setMaterial(theme)
-      return
-    }
-    guard let window = window, let theme = theme else { return }
-
-    let (appearance, material) = Utility.getAppearanceAndMaterial(from: theme)
-    let isDarkTheme = appearance?.isDark ?? true
-    (playSlider.cell as? PlaySliderCell)?.isInDarkTheme = isDarkTheme
-
-    [titleBarView, controlBarFloating, controlBarBottom, osdVisualEffectView, pipOverlayView, additionalInfoView, bufferIndicatorView].forEach {
-      $0?.material = material
-      $0?.appearance = appearance
-    }
-
-    sideBarView.material = .dark
-    sideBarView.appearance = NSAppearance(named: .vibrantDark)
-
-    window.appearance = appearance
-  }
-
-
   private func addVideoViewToWindow() {
     guard let cv = window?.contentView else { return }
     cv.addSubview(videoView, positioned: .below, relativeTo: nil)
@@ -628,7 +609,7 @@ class MainWindowController: PlayerWindowController {
     // add constraints
     ([.top, .bottom, .left, .right] as [NSLayoutConstraint.Attribute]).forEach { attr in
       videoViewConstraints[attr] = NSLayoutConstraint(item: videoView, attribute: attr, relatedBy: .equal, toItem: cv, attribute: attr, multiplier: 1, constant: 0)
-      videoViewConstraints[attr]!.isActive = true
+      videoViewConstraints[attr]!.active = true
     }
   }
 
@@ -772,7 +753,7 @@ class MainWindowController: PlayerWindowController {
       fragControlViewMiddleButtons2Constraint.constant = 24
       oscFloatingLeadingTrailingConstraint = NSLayoutConstraint.constraints(withVisualFormat: "H:|-(>=10)-[v]-(>=10)-|",
                                                                             options: [], metrics: nil, views: ["v": controlBarFloating as Any])
-      NSLayoutConstraint.activate(oscFloatingLeadingTrailingConstraint!)
+      NSLayoutConstraint.enable(oscFloatingLeadingTrailingConstraint!)
     } else {
       fragControlViewMiddleButtons1Constraint.constant = 16
       fragControlViewMiddleButtons2Constraint.constant = 16
@@ -794,6 +775,7 @@ class MainWindowController: PlayerWindowController {
     return success
   }
 
+  @available(macOS 10.10.3, *)
   override func pressureChange(with event: NSEvent) {
     if isCurrentPressInSecondStage == false && event.stage == 2 {
       performMouseAction(Preference.enum(for: .forceTouchAction))
@@ -828,7 +810,12 @@ class MainWindowController: PlayerWindowController {
       isDragging = true
       guard !controlBarFloating.isDragging else { return }
       if mousePosRelatedToWindow != nil {
-        window?.performDrag(with: event)
+        if #available(macOS 10.11, *) {
+          window?.performDrag(with: event)
+        } else if let window = window, let start = mousePosRelatedToWindow {
+          let mouse = NSEvent.mouseLocation
+          window.setFrameOrigin(NSPoint(x: mouse.x - start.x, y: mouse.y - start.y))
+        }
       }
     }
   }
@@ -962,6 +949,7 @@ class MainWindowController: PlayerWindowController {
     }
   }
 
+  @available(macOS 10.10, *)
   @objc func handleMagnifyGesture(recognizer: NSMagnificationGestureRecognizer) {
     guard pinchAction != .none else { return }
     guard !isInInteractiveMode, let window = window, let screenFrame = NSScreen.main?.visibleFrame else { return }
@@ -989,7 +977,7 @@ class MainWindowController: PlayerWindowController {
         // changed
         let offset = recognizer.magnification - lastMagnification + 1.0;
         let newWidth = window.frame.width * offset
-        let newHeight = newWidth / window.aspectRatio.aspect
+        let newHeight = newWidth / window.videoAspectRatio.aspect
 
         //Check against max & min threshold
         if newHeight < screenFrame.height && newHeight > minSize.height && newWidth > minSize.width {
@@ -1114,12 +1102,15 @@ class MainWindowController: PlayerWindowController {
 
   // MARK: - Window delegate: Full screen
 
+  // The custom animations resize the window to the size of the screen, which only works if the
+  // content view covers the title bar. Use the system animation otherwise.
+
   func customWindowsToEnterFullScreen(for window: NSWindow) -> [NSWindow]? {
-    return [window]
+    return usesSystemTitleBar ? nil : [window]
   }
 
   func customWindowsToExitFullScreen(for window: NSWindow) -> [NSWindow]? {
-    return [window]
+    return usesSystemTitleBar ? nil : [window]
   }
 
   func window(_ window: NSWindow, startCustomAnimationToEnterFullScreenOn screen: NSScreen, withDuration duration: TimeInterval) {
@@ -1153,11 +1144,6 @@ class MainWindowController: PlayerWindowController {
     let iinaTheme = Preference.enum(for: .themeMaterial) as Preference.Theme
     if #available(macOS 10.14, *) {
       window?.appearance = NSAppearance(iinaTheme: iinaTheme)
-    } else {
-      switch(iinaTheme) {
-      case .dark, .ultraDark: window!.appearance = NSAppearance(named: .vibrantDark)
-      default: window!.appearance = NSAppearance(named: .vibrantLight)
-      }
     }
 
     // show titlebar
@@ -1169,10 +1155,12 @@ class MainWindowController: PlayerWindowController {
       removeTitlebarViewFromFadeableViews()
       titleBarView.isHidden = true
     }
-    standardWindowButtons.forEach { $0.alphaValue = 0 }
-    titleTextField?.alphaValue = 0
-    
-    window!.removeTitlebarAccessoryViewController(at: 0)
+    if !usesSystemTitleBar {
+      standardWindowButtons.forEach { $0.alphaValue = 0 }
+      titleTextField?.alphaValue = 0
+    }
+
+    if #available(macOS 10.10, *) { window!.removeTitlebarAccessoryViewController(at: 0) }
     setWindowFloatingOnTop(false, updateOnTopStatus: false)
 
     thumbnailPeekView.isHidden = true
@@ -1246,7 +1234,9 @@ class MainWindowController: PlayerWindowController {
     fsState.startAnimatingToWindow()
 
     videoView.videoLayer.suspend()
-    player.mpv.setFlag(MPVOption.Window.keepaspect, false)
+    // With a system title bar the window can be slightly off the aspect ratio of the video. Let mpv
+    // letterbox instead of stretching the picture.
+    player.mpv.setFlag(MPVOption.Window.keepaspect, usesSystemTitleBar)
   }
 
   func windowDidExitFullScreen(_ notification: Notification) {
@@ -1286,7 +1276,7 @@ class MainWindowController: PlayerWindowController {
     if player.info.isPlaying {
       setWindowFloatingOnTop(isOntop, updateOnTopStatus: false)
     }
-    window!.addTitlebarAccessoryViewController(titlebarAccesoryViewController)
+    addTitlebarAccessory()
 
     resetCollectionBehavior()
     updateWindowParametersForMPV()
@@ -1346,7 +1336,7 @@ class MainWindowController: PlayerWindowController {
     }
     // then animate to the original frame
     window.setFrame(framePriorToBeingInFullscreen, display: true, animate: useAnimation)
-    window.aspectRatio = aspectRatio
+    window.videoAspectRatio = aspectRatio
     // call delegate
     windowDidExitFullScreen(Notification(name: .iinaLegacyFullScreen))
   }
@@ -1392,9 +1382,10 @@ class MainWindowController: PlayerWindowController {
   // MARK: - Window delegate: Size
 
   func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
-    guard let window = window else { return frameSize }
+    // AppKit enforces the minimum content size and aspect ratio by itself
+    guard let window = window, !usesSystemTitleBar else { return frameSize }
     if frameSize.height <= minSize.height || frameSize.width <= minSize.width {
-      return window.aspectRatio.grow(toSize: minSize)
+      return window.videoAspectRatio.grow(toSize: minSize)
     }
     return frameSize
   }
@@ -1406,11 +1397,11 @@ class MainWindowController: PlayerWindowController {
     // unbearably laggy under current render meahcanism). Thus when entering full screen, we should keep `videoView`'s
     // aspect ratio. Otherwise, when entered full screen, there will be an awkward animation that looks like
     // `videoView` "resized" to screen size suddenly when mpv redraws the video content in correct aspect ratio.
-    if case let .animating(toFullScreen, _, _) = fsState {
+    if !usesSystemTitleBar, case let .animating(toFullScreen, _, _) = fsState {
       let aspect: NSSize
       let targetFrame: NSRect
       if toFullScreen {
-        aspect = window.aspectRatio == .zero ? window.frame.size : window.aspectRatio
+        aspect = window.videoAspectRatio == .zero ? window.frame.size : window.videoAspectRatio
         targetFrame = aspect.shrink(toSize: window.frame.size).centeredRect(in: window.contentView!.frame)
       } else {
         aspect = window.screen?.frame.size ?? NSScreen.main!.frame.size
@@ -1454,7 +1445,7 @@ class MainWindowController: PlayerWindowController {
         }
       }
 
-      let windowHeight = window.frame.height
+      let windowHeight = window.contentView!.frame.height
       var yPos = windowHeight * CGFloat(cpv)
       let oscHeight: CGFloat = 67
       let yMargin: CGFloat = 25
@@ -1604,7 +1595,7 @@ class MainWindowController: PlayerWindowController {
         v.animator().alphaValue = 0
       }
       if !self.fsState.isFullscreen {
-        titleTextField?.animator().alphaValue = 0
+        fadeTitle(to: 0)
       }
     }) {
       // if no interrupt then hide animation
@@ -1636,7 +1627,7 @@ class MainWindowController: PlayerWindowController {
         v.animator().alphaValue = 1
       }
       if !fsState.isFullscreen {
-        titleTextField?.animator().alphaValue = 1
+        fadeTitle(to: 1)
       }
     }) {
       // if no interrupt then hide animation
@@ -1722,8 +1713,8 @@ class MainWindowController: PlayerWindowController {
     let (osdString, osdType) = message.message()
 
     let osdTextSize = Preference.float(for: .osdTextSize)
-    osdLabel.font = NSFont.monospacedDigitSystemFont(ofSize: CGFloat(osdTextSize), weight: .regular)
-    osdAccessoryText.font = NSFont.monospacedDigitSystemFont(ofSize: CGFloat(osdTextSize * 0.5).clamped(to: 11...25), weight: .regular)
+    osdLabel.font = NSFont.fixedDigits(ofSize: CGFloat(osdTextSize))
+    osdAccessoryText.font = NSFont.fixedDigits(ofSize: CGFloat(osdTextSize * 0.5).clamped(to: 11...25))
     osdLabel.stringValue = osdString
 
     switch osdType {
@@ -1761,12 +1752,9 @@ class MainWindowController: PlayerWindowController {
         osdContext = context
       }
 
-      if #available(macOS 10.14, *) {} else {
-        accessoryView.appearance = NSAppearance(named: .vibrantDark)
-      }
       let heightConstraint = NSLayoutConstraint(item: accessoryView, attribute: .height, relatedBy: .greaterThanOrEqual, toItem: nil, attribute: .notAnAttribute, multiplier: 1, constant: 300)
       heightConstraint.priority = .defaultLow
-      heightConstraint.isActive = true
+      heightConstraint.active = true
 
       osdStackView.addView(accessoryView, in: .bottom)
       Utility.quickConstraints(["H:|-0-[v(>=240)]-0-|"], ["v": accessoryView])
@@ -1842,8 +1830,8 @@ class MainWindowController: PlayerWindowController {
     sideBarView.addSubview(view)
     let constraintsH = NSLayoutConstraint.constraints(withVisualFormat: "H:|[v]|", options: [], metrics: nil, views: ["v": view])
     let constraintsV = NSLayoutConstraint.constraints(withVisualFormat: "V:|[v]|", options: [], metrics: nil, views: ["v": view])
-    NSLayoutConstraint.activate(constraintsH)
-    NSLayoutConstraint.activate(constraintsV)
+    NSLayoutConstraint.enable(constraintsH)
+    NSLayoutConstraint.enable(constraintsV)
     var viewController = viewController
     viewController.downShift = titleBarView.frame.height
     // show sidebar
@@ -1901,7 +1889,20 @@ class MainWindowController: PlayerWindowController {
     }
   }
 
+  private func fadeTitle(to alpha: CGFloat) {
+    guard !usesSystemTitleBar else { return }
+    titleTextField?.animator().alphaValue = alpha
+  }
+
+  private func addTitlebarAccessory() {
+    if #available(macOS 10.10, *), let controller = titlebarAccessoryController as? NSTitlebarAccessoryViewController {
+      window?.addTitlebarAccessoryViewController(controller)
+    }
+  }
+
   private func addBackStandardButtonsToFadeableViews() {
+    // The system title bar doesn't cover the video, so its buttons stay visible.
+    guard !usesSystemTitleBar else { return }
     fadeableViews.append(contentsOf: standardWindowButtons as [NSView])
   }
 
@@ -1912,7 +1913,7 @@ class MainWindowController: PlayerWindowController {
   // Sometimes the doc icon may not be available, eg. when opened an online video.
   // We should try to add it every time when window title changed.
   private func addDocIconToFadeableViews() {
-    if let docIcon = window?.standardWindowButton(.documentIconButton), !fadeableViews.contains(docIcon) {
+    if !usesSystemTitleBar, let docIcon = window?.standardWindowButton(.documentIconButton), !fadeableViews.contains(docIcon) {
       fadeableViews.append(docIcon)
     }
   }
@@ -1926,7 +1927,7 @@ class MainWindowController: PlayerWindowController {
     if #available(macOS 10.14, *) {
       window.backgroundColor = .windowBackgroundColor
     } else {
-      window.backgroundColor = NSColor(calibratedWhite: 0.1, alpha: 1)
+      window.backgroundColor = NSColor(calibratedWhite: 0.85, alpha: 1)
     }
 
     let (ow, oh) = player.originalVideoSize
@@ -1942,11 +1943,11 @@ class MainWindowController: PlayerWindowController {
 
     if fsState.isFullscreen {
       let aspect: NSSize
-      if window.aspectRatio == .zero {
+      if window.videoAspectRatio == .zero {
         let dsize = player.videoSizeForDisplay
         aspect = NSSize(width: dsize.0, height: dsize.1)
       } else {
-        aspect = window.aspectRatio
+        aspect = window.videoAspectRatio
       }
       let frame = aspect.shrink(toSize: window.frame.size).centeredRect(in: window.frame)
       setConstraintsForVideoView([
@@ -1973,7 +1974,7 @@ class MainWindowController: PlayerWindowController {
 
     let origVideoSize = NSSize(width: ow, height: oh)
     // the max region that the video view can occupy
-    let newVideoViewBounds = NSRect(x: 20, y: 20 + 60, width: window.frame.width - 40, height: window.frame.height - 104)
+    let newVideoViewBounds = NSRect(x: 20, y: 20 + 60, width: window.frame.width - 40, height: window.contentView!.frame.height - 104)
     let newVideoViewSize = origVideoSize.shrink(toSize: newVideoViewBounds.size)
     let newVideoViewFrame = newVideoViewBounds.centeredResize(to: newVideoViewSize)
 
@@ -1981,7 +1982,7 @@ class MainWindowController: PlayerWindowController {
       .left: newVideoViewFrame.minX,
       .right: newVideoViewFrame.maxX - window.frame.width,
       .bottom: -newVideoViewFrame.minY,
-      .top: window.frame.height - newVideoViewFrame.maxY
+      .top: window.contentView!.frame.height - newVideoViewFrame.maxY
     ]
 
     let selectedRect: NSRect = selectWholeVideoByDefault ? NSRect(origin: .zero, size: origVideoSize) : .zero
@@ -2104,7 +2105,7 @@ class MainWindowController: PlayerWindowController {
       let screenFrame = (screen ?? window?.screen)?.visibleFrame else { return nil }
 
     cachedGeometry = geometry
-    var winFrame = window!.frame
+    var winFrame = window!.videoRect(forFrame: window!.frame)
     if let ns = newSize {
       winFrame.size.width = ns.width
       winFrame.size.height = ns.height
@@ -2171,7 +2172,7 @@ class MainWindowController: PlayerWindowController {
     winFrame.origin.x += screenFrame.origin.x
     winFrame.origin.y += screenFrame.origin.y
 
-    return winFrame
+    return window!.frame(forVideoRect: winFrame)
   }
 
   /** Set window size when info available, or video size changed. */
@@ -2182,7 +2183,7 @@ class MainWindowController: PlayerWindowController {
 
     // set aspect ratio
     let originalVideoSize = NSSize(width: width, height: height)
-    window.aspectRatio = originalVideoSize
+    window.videoAspectRatio = originalVideoSize
     if #available(macOS 10.12, *) {
       pip.aspectRatio = originalVideoSize
     }
@@ -2192,7 +2193,7 @@ class MainWindowController: PlayerWindowController {
     var rect: NSRect
     let needResizeWindow: Bool
 
-    let frame = fsState.priorWindowedFrame ?? window.frame
+    let frame = window.videoRect(forFrame: fsState.priorWindowedFrame ?? window.frame)
 
     if player.info.justStartedFile {
       // resize option applies
@@ -2214,7 +2215,7 @@ class MainWindowController: PlayerWindowController {
       let resizeRatio = (Preference.enum(for: .resizeWindowOption) as Preference.ResizeWindowOption).ratio
       // get videoSize on screen
       var videoSize = originalVideoSize
-      let screenRect = window.screen?.visibleFrame
+      let screenRect = (window.screen?.visibleFrame).map { window.videoRect(forFrame: $0) }
 
       if Preference.bool(for: .usePhysicalResolution) {
         videoSize = window.convertFromBacking(
@@ -2241,9 +2242,9 @@ class MainWindowController: PlayerWindowController {
         rect = wfg
       } else {
         if player.info.justStartedFile, resizeRatio < 0, let screenRect = screenRect {
-          rect = screenRect.centeredResize(to: videoSize)
+          rect = window.frame(forVideoRect: screenRect.centeredResize(to: videoSize))
         } else {
-          rect = frame.centeredResize(to: videoSize)
+          rect = window.frame(forVideoRect: frame.centeredResize(to: videoSize))
         }
       }
 
@@ -2251,7 +2252,7 @@ class MainWindowController: PlayerWindowController {
       // user is navigating in playlist. remain same window width.
       let newHeight = frame.width / CGFloat(width) * CGFloat(height)
       let newSize = NSSize(width: frame.width, height: newHeight).satisfyMinSizeWithSameAspectRatio(minSize)
-      rect = NSRect(origin: frame.origin, size: newSize)
+      rect = window.frame(forVideoRect: NSRect(origin: frame.origin, size: newSize))
     }
 
     // maybe not a good position, consider putting these at playback-restart
@@ -2292,7 +2293,8 @@ class MainWindowController: PlayerWindowController {
 
   func setWindowScale(_ scale: Double) {
     guard let window = window, fsState == .windowed else { return }
-    let screenFrame = (window.screen ?? NSScreen.main!).visibleFrame
+    let screenFrame = window.videoRect(forFrame: (window.screen ?? NSScreen.main!).visibleFrame)
+    let currentRect = window.videoRect(forFrame: window.frame)
     let (videoWidth, videoHeight) = player.videoSizeForDisplay
     let newFrame: NSRect
     // calculate 1x size
@@ -2309,12 +2311,12 @@ class MainWindowController: PlayerWindowController {
     // set size
     if finalSize.width > screenFrame.size.width || finalSize.height > screenFrame.size.height {
       // if final size is bigger than screen
-      newFrame = window.frame.centeredResize(to: window.frame.size.shrink(toSize: screenFrame.size)).constrain(in: screenFrame)
+      newFrame = currentRect.centeredResize(to: currentRect.size.shrink(toSize: screenFrame.size)).constrain(in: screenFrame)
     } else {
       // otherwise, resize the window normally
-      newFrame = window.frame.centeredResize(to: finalSize.satisfyMinSizeWithSameAspectRatio(minSize)).constrain(in: screenFrame)
+      newFrame = currentRect.centeredResize(to: finalSize.satisfyMinSizeWithSameAspectRatio(minSize)).constrain(in: screenFrame)
     }
-    window.setFrame(newFrame, display: true, animate: true)
+    window.setFrame(window.frame(forVideoRect: newFrame), display: true, animate: true)
   }
 
   // MARK: - UI: Others

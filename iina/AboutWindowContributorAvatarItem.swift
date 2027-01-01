@@ -9,6 +9,7 @@
 import Cocoa
 import Just
 
+@available(macOS 10.11, *)
 class AboutWindowContributorAvatarItem: NSCollectionViewItem {
 
   static let imageCache = NSCache<NSString, NSImage>()

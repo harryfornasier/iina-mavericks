@@ -117,7 +117,7 @@ class TouchBarSupport: NSObject, NSTouchBarDelegate {
       let item = NSCustomTouchBarItem(identifier: identifier)
       let label = DurationDisplayTextField(labelWithString: "00:00")
       label.alignment = .center
-      label.font = .monospacedDigitSystemFont(ofSize: 0, weight: .regular)
+      label.font = .fixedDigits(ofSize: 0)
       label.mode = .current
       self.touchBarPosLabels.append(label)
       item.view = label
@@ -128,7 +128,7 @@ class TouchBarSupport: NSObject, NSTouchBarDelegate {
       let item = NSCustomTouchBarItem(identifier: identifier)
       let label = DurationDisplayTextField(labelWithString: "00:00")
       label.alignment = .center
-      label.font = .monospacedDigitSystemFont(ofSize: 0, weight: .regular)
+      label.font = .fixedDigits(ofSize: 0)
       label.mode = Preference.bool(for: .touchbarShowRemainingTime) ? .remaining : .duration
       self.touchBarPosLabels.append(label)
       item.view = label

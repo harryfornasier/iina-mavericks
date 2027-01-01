@@ -28,7 +28,7 @@ class ScreenshootOSDView: NSViewController {
   }
 
   override func viewDidLoad() {
-    super.viewDidLoad()
+    if #available(macOS 10.10, *) { super.viewDidLoad() }
     view.translatesAutoresizingMaskIntoConstraints = false
     widthConstraint.constant = size!.width
     heightConstraint.constant = size!.height

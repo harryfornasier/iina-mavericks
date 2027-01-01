@@ -22,7 +22,7 @@ class GuideWindowController: NSWindowController {
 
   private var page = 0
 
-  var highlightsWebView: WKWebView?
+  private var highlightsWebView: NSView?
   @IBOutlet weak var highlightsContainerView: NSView!
   @IBOutlet weak var highlightsLoadingIndicator: NSProgressIndicator!
   @IBOutlet weak var highlightsLoadingFailedBox: NSBox!
@@ -32,10 +32,12 @@ class GuideWindowController: NSWindowController {
   }
 
   func show(pages: [Page]) {
+    guard #available(macOS 10.10, *) else { return }
     loadHighlightsPage()
     showWindow(self)
   }
 
+  @available(macOS 10.10, *)
   private func loadHighlightsPage() {
     window?.title = NSLocalizedString("guide.highlights", comment: "Highlights")
     let webView = WKWebView()
@@ -60,6 +62,7 @@ class GuideWindowController: NSWindowController {
   }
 }
 
+@available(macOS 10.10, *)
 extension GuideWindowController: WKNavigationDelegate {
   func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
     if let url = navigationAction.request.url {
@@ -114,9 +117,9 @@ class GuideWindowButtonCell: NSButtonCell {
     shadow.set()
 
     if isHighlighted {
-      NSColor.systemBlue.highlight(withLevel: 0.1)?.setFill()
+      NSColor.accentBlue.highlight(withLevel: 0.1)?.setFill()
     } else {
-      NSColor.systemBlue.setFill()
+      NSColor.accentBlue.setFill()
     }
     rectPath.fill()
     NSGraphicsContext.restoreGraphicsState()

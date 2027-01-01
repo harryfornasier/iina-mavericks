@@ -64,7 +64,7 @@ class VideoView: NSView {
     // other settings
     autoresizingMask = [.width, .height]
     wantsBestResolutionOpenGLSurface = true
-    wantsExtendedDynamicRangeOpenGLSurface = true
+    if #available(macOS 10.11, *) { wantsExtendedDynamicRangeOpenGLSurface = true }
 
     // dragging init
     registerForDraggedTypes([.nsFilenames, .nsURL, .string])

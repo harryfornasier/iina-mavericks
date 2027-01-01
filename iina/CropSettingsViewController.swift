@@ -13,10 +13,6 @@ class CropSettingsViewController: CropBoxViewController {
   @IBOutlet weak var cropRectLabel: NSTextField!
   @IBOutlet weak var predefinedAspectSegment: NSSegmentedControl!
 
-  override func viewDidLoad() {
-    super.viewDidLoad()
-  }
-
   override func viewDidAppear() {
     predefinedAspectSegment.selectedSegment = -1
   }

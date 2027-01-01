@@ -75,11 +75,11 @@ class Switch: NSView {
     set {
       if #available(macOS 10.15, *) {
         if newValue {
-          NSLayoutConstraint.deactivate(switchOnRightConstraint)
-          NSLayoutConstraint.activate(switchOnLeftConstraint)
+          NSLayoutConstraint.disable(switchOnRightConstraint)
+          NSLayoutConstraint.enable(switchOnLeftConstraint)
         } else {
-          NSLayoutConstraint.deactivate(switchOnLeftConstraint)
-          NSLayoutConstraint.activate(switchOnRightConstraint)
+          NSLayoutConstraint.disable(switchOnLeftConstraint)
+          NSLayoutConstraint.enable(switchOnRightConstraint)
         }
       }
       _switchOnLeft = newValue
@@ -130,12 +130,12 @@ class Switch: NSView {
       self.nsSwitch = nsSwitch
       self.label = label
       if switchOnLeft {
-        NSLayoutConstraint.activate(switchOnLeftConstraint)
+        NSLayoutConstraint.enable(switchOnLeftConstraint)
       } else {
-        NSLayoutConstraint.activate(switchOnRightConstraint)
+        NSLayoutConstraint.enable(switchOnRightConstraint)
       }
-      label.centerYAnchor.constraint(equalTo: self.centerYAnchor).isActive = true
-      nsSwitch.centerYAnchor.constraint(equalTo: self.centerYAnchor).isActive = true
+      label.pin(.centerY, to: self)
+      nsSwitch.pin(.centerY, to: self)
     } else {
       let checkbox: NSButton
       if #available(macOS 10.12, *) {
@@ -150,7 +150,7 @@ class Switch: NSView {
       self.checkbox = checkbox
       addSubview(checkbox)
       Utility.quickConstraints(["H:|-0-[b]-(>=0)-|"], ["b": checkbox])
-      checkbox.centerYAnchor.constraint(equalTo: self.centerYAnchor).isActive = true
+      checkbox.pin(.centerY, to: self)
     }
   }
 

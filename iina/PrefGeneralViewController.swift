@@ -39,11 +39,11 @@ class PrefGeneralViewController: PreferenceViewController, PreferenceWindowEmbed
     super.viewDidLoad()
     
     if #available(macOS 10.16, *) {
-      afterOpenActionBox.heightAnchor.constraint(equalToConstant: 42).isActive = true
-      pauseActionBox.heightAnchor.constraint(equalToConstant: 146).isActive = true
+      afterOpenActionBox.pin(.height, constant: 42)
+      pauseActionBox.pin(.height, constant: 146)
     } else {
-      afterOpenActionBox.heightAnchor.constraint(equalToConstant: 34).isActive = true
-      pauseActionBox.heightAnchor.constraint(equalToConstant: 126).isActive = true
+      afterOpenActionBox.pin(.height, constant: 34)
+      pauseActionBox.pin(.height, constant: 126)
     }
   }
   

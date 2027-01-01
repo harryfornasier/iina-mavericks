@@ -49,7 +49,7 @@ class KeyRecordViewController: NSViewController, KeyRecordViewDelegate, NSRuleEd
   }
 
   override func viewDidLoad() {
-    super.viewDidLoad()
+    if #available(macOS 10.10, *) { super.viewDidLoad() }
     keyRecordView.delegate = self
 
     ruleEditor.nestingMode = .single

@@ -33,7 +33,7 @@ class AboutWindowController: NSWindowController {
   @IBOutlet weak var iconImageView: NSImageView!
   @IBOutlet weak var iinaLabel: NSTextField! {
     didSet {
-      iinaLabel.font = NSFont.systemFont(ofSize: 24, weight: .light)
+      iinaLabel.font = NSFont.lightSystem(ofSize: 24)
     }
   }
   @IBOutlet weak var versionLabel: NSTextField!
@@ -47,7 +47,7 @@ class AboutWindowController: NSWindowController {
   @IBOutlet weak var tabView: NSTabView!
   @IBOutlet weak var contributorsCollectionView: NSCollectionView!
   @IBOutlet weak var contributorsCollectionViewHeightConstraint: NSLayoutConstraint!
-  @IBOutlet weak var contributorsFooterView: NSVisualEffectView!
+  @IBOutlet weak var contributorsFooterView: BackdropView!
   @IBOutlet weak var contributorsFooterImage: NSImageView!
   @IBOutlet weak var translatorsTableView: NSTableView!
 
@@ -57,8 +57,7 @@ class AboutWindowController: NSWindowController {
   override func windowDidLoad() {
     super.windowDidLoad()
 
-    window?.titlebarAppearsTransparent = true
-    window?.titleVisibility = .hidden
+    window?.extendContentBelowTitleBar()
 
     windowBackgroundBox.fillColor = .windowBackgroundColor
     iconImageView.image = NSApp.applicationIconImage
@@ -71,14 +70,30 @@ class AboutWindowController: NSWindowController {
 
     if let contrubutionFile = Bundle.main.path(forResource: "Contribution", ofType: "rtf") {
       detailTextView.readRTFD(fromFile: contrubutionFile)
-      detailTextView.textColor = NSColor.secondaryLabelColor
+      detailTextView.textColor = NSColor.secondaryText
     }
 
     if let creditsFile = Bundle.main.path(forResource: "Credits", ofType: "rtf") {
       creditsTextView.readRTFD(fromFile: creditsFile)
-      creditsTextView.textColor = NSColor.secondaryLabelColor
+      creditsTextView.textColor = NSColor.secondaryText
     }
 
+    translatorsTableView.dataSource = self
+    translatorsTableView.delegate = self
+
+    guard #available(macOS 10.11, *) else {
+      // The avatar grid needs a newer NSCollectionView. The link to all contributors still works.
+      contributorsCollectionView.isHidden = true
+      contributorsFooterView.isHidden = true
+      contributorsCollectionViewHeightConstraint.constant = 24
+      return
+    }
+
+    let layout = NSCollectionViewFlowLayout()
+    layout.itemSize = NSSize(width: 32, height: 32)
+    layout.minimumInteritemSpacing = 4
+    layout.minimumLineSpacing = 4
+    contributorsCollectionView.collectionViewLayout = layout
     contributorsCollectionView.dataSource = self
     contributorsCollectionView.backgroundColors = [.clear]
     contributorsCollectionView.register(AboutWindowContributorAvatarItem.self, forItemWithIdentifier: .dataSourceItem)
@@ -91,19 +106,11 @@ class AboutWindowController: NSWindowController {
     let gradient = NSGradient(colors: colors.map { NSColor(white: 0.925, alpha: $0) }, atLocations: loc, colorSpace: .deviceGray)
     gradient!.draw(in: rect, angle: 90)
     image.unlockFocus()
-    if #available(macOS 10.14, *) {
-      contributorsFooterView.material = .windowBackground
-      contributorsFooterView.maskImage = image
-    } else {
-      contributorsFooterView.isHidden = true
-      contributorsFooterImage.image = image
-      contributorsFooterImage.isHidden = false
-    }
+    contributorsFooterView.isHidden = true
+    contributorsFooterImage.image = image
+    contributorsFooterImage.isHidden = false
 
     contributorsCollectionView.enclosingScrollView?.contentInsets.bottom = contributorsFooterView.frame.height * loc[colors.firstIndex(of: 0)! - 1]
-
-    translatorsTableView.dataSource = self
-    translatorsTableView.delegate = self
   }
 
   @IBAction func sectionBtnAction(_ sender: NSButton) {
@@ -119,6 +126,7 @@ class AboutWindowController: NSWindowController {
   }
 }
 
+@available(macOS 10.11, *)
 extension AboutWindowController: NSCollectionViewDataSource {
   func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int {
     return contributors.count
@@ -254,6 +262,6 @@ class AboutWindowButton: NSButton {
     let paragraph = NSMutableParagraphStyle()
     paragraph.alignment = .center
     attributedTitle = NSAttributedString(string: title,
-                                         attributes: [.foregroundColor: state == .on ? NSColor.white : NSColor.labelColor, .paragraphStyle: paragraph])
+                                         attributes: [.foregroundColor: state == .on ? NSColor.white : NSColor.primaryText, .paragraphStyle: paragraph])
   }
 }
