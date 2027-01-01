@@ -7,13 +7,15 @@
 //
 
 import Cocoa
-@preconcurrency import WebKit
+import WebKit
 
 fileprivate let highlightsLink = "https://iina.io/highlights"
 
-fileprivate let ui = UIHelper(scope: "guide_window")
-
 class GuideWindowController: NSWindowController {
+  override var windowNibName: NSNib.Name {
+    return NSNib.Name("GuideWindowController")
+  }
+
   enum Page {
     case highlights
   }
@@ -21,80 +23,12 @@ class GuideWindowController: NSWindowController {
   private var page = 0
 
   var highlightsWebView: WKWebView?
-  private let highlightsContainerView = NSView()
-  private let highlightsLoadingIndicator = NSProgressIndicator()
-  private let highlightsLoadingFailedBox = NSBox()
+  @IBOutlet weak var highlightsContainerView: NSView!
+  @IBOutlet weak var highlightsLoadingIndicator: NSProgressIndicator!
+  @IBOutlet weak var highlightsLoadingFailedBox: NSBox!
 
-  init() {
-    let window = CommonWindow(
-      contentRect: NSRect(x: 0, y: 0, width: 740, height: 600),
-      styleMask: [.titled, .closable],
-      backing: .buffered,
-      defer: false
-    )
-    super.init(window: window)
-    setupViews()
-    window.center()
-  }
-
-  required init?(coder: NSCoder) {
-    fatalError("init(coder:) has not been implemented")
-  }
-
-  private func setupViews() {
-    guard let contentView = window?.contentView else { return }
-
-    highlightsContainerView.translatesAutoresizingMaskIntoConstraints = false
-    contentView.addSubview(highlightsContainerView)
-    highlightsContainerView.padding(.top, .horizontal).size(width: 740, height: 540)
-
-    highlightsLoadingIndicator.translatesAutoresizingMaskIntoConstraints = false
-    highlightsLoadingIndicator.style = .spinning
-    highlightsLoadingIndicator.isIndeterminate = true
-    highlightsContainerView.addSubview(highlightsLoadingIndicator)
-    highlightsLoadingIndicator.center()
-
-    let failedLabel = ui.label("fail", wrapping: true, canCompress: false)
-    failedLabel.alignment = .center
-    let websiteBtn = ui.button("website", target: self, action: #selector(visitIINAWebsite(_:)))
-
-    highlightsLoadingFailedBox.translatesAutoresizingMaskIntoConstraints = false
-    highlightsLoadingFailedBox.boxType = .custom
-    highlightsLoadingFailedBox.cornerRadius = 4
-    highlightsLoadingFailedBox.borderColor = .tertiaryLabelColor
-    highlightsLoadingFailedBox.fillColor = .windowBackgroundColor
-    highlightsLoadingFailedBox.titlePosition = .noTitle
-    highlightsLoadingFailedBox.isHidden = true
-    highlightsContainerView.addSubview(highlightsLoadingFailedBox)
-    highlightsLoadingFailedBox.size(width: 360).center()
-
-    let boxContentView = highlightsLoadingFailedBox.contentView!
-    boxContentView.addSubview(failedLabel)
-    boxContentView.addSubview(websiteBtn)
-    failedLabel.padding(.top(16), .horizontal(16))
-    websiteBtn.padding(.bottom(16)).spacing(.top(16), to: failedLabel).center(.x)
-
-    let bottomBar = NSVisualEffectView()
-    bottomBar.translatesAutoresizingMaskIntoConstraints = false
-    bottomBar.material = .titlebar
-    contentView.addSubview(bottomBar)
-    bottomBar.padding(.bottom, .horizontal).spacing(.top, to: highlightsContainerView).size(height: 48)
-
-    let continueBtnCell = GuideWindowButtonCell(textCell: "")
-    continueBtnCell.setButtonType(.momentaryPushIn)
-    continueBtnCell.bezelStyle = .shadowlessSquare
-    continueBtnCell.isBordered = true
-    let continueBtn = NSButton()
-    continueBtn.translatesAutoresizingMaskIntoConstraints = false
-    continueBtn.cell = continueBtnCell
-    continueBtn.attributedTitle = NSAttributedString(
-      string: ui.localized("continue"),
-      attributes: [.foregroundColor: NSColor.white]
-    )
-    continueBtn.target = self
-    continueBtn.action = #selector(continueBtnAction(_:))
-    bottomBar.addSubview(continueBtn)
-    continueBtn.size(width: 140, height: 32).center()
+  override func windowDidLoad() {
+    super.windowDidLoad()
   }
 
   func show(pages: [Page]) {
@@ -112,16 +46,16 @@ class GuideWindowController: NSWindowController {
     highlightsContainerView.addSubview(webView, positioned: .below, relativeTo: nil)
     Utility.quickConstraints(["H:|-0-[v]-0-|", "V:|-0-[v]-0-|"], ["v": webView])
 
-    let (version, _) = InfoDictionary.shared.version
+    let (version, _) = Utility.iinaVersion()
     webView.load(URLRequest(url: URL(string: "\(highlightsLink)/\(version.split(separator: "-").first!)/")!))
     highlightsLoadingIndicator.startAnimation(nil)
   }
 
-  @objc func continueBtnAction(_ sender: Any) {
+  @IBAction func continueBtnAction(_ sender: Any) {
     window?.close()
   }
 
-  @objc func visitIINAWebsite(_ sender: Any) {
+  @IBAction func visitIINAWebsite(_ sender: Any) {
     NSWorkspace.shared.open(URL(string: AppData.websiteLink)!)
   }
 }
@@ -159,6 +93,13 @@ extension GuideWindowController: WKNavigationDelegate {
 }
 
 class GuideWindowButtonCell: NSButtonCell {
+  override func awakeFromNib() {
+    self.attributedTitle = NSAttributedString(
+      string: title,
+      attributes: [NSAttributedString.Key.foregroundColor: NSColor.white]
+    )
+  }
+
   override func drawBezel(withFrame frame: NSRect, in controlView: NSView) {
     NSGraphicsContext.saveGraphicsState()
     let rectPath = NSBezierPath(

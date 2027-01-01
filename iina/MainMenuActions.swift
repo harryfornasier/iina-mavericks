@@ -9,7 +9,7 @@
 import Cocoa
 
 
-class MainMenuActionHandler: NSResponder, NSMenuItemValidation {
+class MainMenuActionHandler: NSResponder {
 
   unowned var player: PlayerCore
 
@@ -23,36 +23,31 @@ class MainMenuActionHandler: NSResponder, NSMenuItemValidation {
   }
 
   @objc func menuShowInspector(_ sender: AnyObject) {
-    let inspector = AppDelegate.shared.inspector
+    let inspector = (NSApp.delegate as! AppDelegate).inspector
     inspector.showWindow(self)
+    inspector.updateInfo()
   }
 
-  @objc func menuSavePlaylist(_ sender: NSMenuItem? = nil) {
-    Utility.quickSavePanel(title: "Save to playlist", types: ["m3u8"], sheetWindow: player.currentWindow) { (url) in
+  @objc func menuSavePlaylist(_ sender: NSMenuItem) {
+    Utility.quickSavePanel(title: "Save to playlist", types: ["m3u8"]) { (url) in
       if url.isFileURL {
         var playlist = ""
-        self.player.info.$playlist.withLock {
-          for item in $0 {
-            playlist.append((item.filename + "\n"))
-          }
+        for item in self.player.info.playlist {
+          playlist.append((item.filename + "\n"))
         }
+
         do {
           try playlist.write(to: url, atomically: true, encoding: String.Encoding.utf8)
         } catch let error as NSError {
-          Utility.showAlert("error_saving_file", arguments: ["playlist",
+          Utility.showAlert("error_saving_file", arguments: ["subtitle",
                                                             error.localizedDescription])
         }
       }
     }
   }
 
-  @objc func menuShowCurrentFileInFinder(_ sender: NSMenuItem? = nil) {
-    guard let url = player.info.currentURL, !player.info.isNetworkResource else { return }
-    NSWorkspace.shared.activateFileViewerSelecting([url])
-  }
-
-  @objc func menuDeleteCurrentFile(_ sender: NSMenuItem? = nil) {
-    guard let url = player.info.currentURL, !player.info.isNetworkResource else { return }
+  @objc func menuDeleteCurrentFile(_ sender: NSMenuItem) {
+    guard let url = player.info.currentURL else { return }
     do {
       let index = player.mpv.getInt(MPVProperty.playlistPos)
       player.playlistRemove(index)
@@ -63,8 +58,8 @@ class MainMenuActionHandler: NSResponder, NSMenuItemValidation {
   }
 
   // currently only being used for key command
-  @objc func menuDeleteCurrentFileHard(_ sender: NSMenuItem? = nil) {
-    guard let url = player.info.currentURL, !player.info.isNetworkResource else { return }
+  @objc func menuDeleteCurrentFileHard(_ sender: NSMenuItem) {
+    guard let url = player.info.currentURL else { return }
     do {
       let index = player.mpv.getInt(MPVProperty.playlistPos)
       player.playlistRemove(index)
@@ -90,25 +85,21 @@ extension MainMenuActionHandler {
 
   @objc func menuStop(_ sender: NSMenuItem) {
     // FIXME: handle stop
-    player.sendOSD(.stop)
     player.stop()
+    player.sendOSD(.stop)
   }
 
   @objc func menuStep(_ sender: NSMenuItem) {
-    if let args = sender.representedObject as? (Double, Preference.SeekOption) {
-      player.seek(relativeSecond: args.0, option: args.1)
-    } else {
-      let seconds = Double(abs((sender.representedObject as? Int) ?? 5))
-      if sender.tag == 0 { // -> 5s
-        player.seek(relativeSecond: seconds, option: Preference.SeekOption.defaultValue)
-      } else if sender.tag == 1 { // <- 5s
-        player.seek(relativeSecond: -seconds, option: Preference.SeekOption.defaultValue)
-      }
+    let seconds = Double(abs((sender.representedObject as? Int) ?? 5))
+    if sender.tag == 0 { // -> 5s
+      player.seek(relativeSecond: seconds, option: .relative)
+    } else if sender.tag == 1 { // <- 5s
+      player.seek(relativeSecond: -seconds, option: .relative)
     }
   }
 
   @objc func menuStepFrame(_ sender: NSMenuItem) {
-    if player.info.state == .playing {
+    if player.info.isPlaying {
       player.pause()
     }
     if sender.tag == 0 { // -> 1f
@@ -133,11 +124,9 @@ extension MainMenuActionHandler {
   }
 
   @objc func menuJumpTo(_ sender: NSMenuItem) {
-    // Make certain the cached video position in the playback info is up to date.
-    player.syncPositionIfNeeded()
-    Utility.quickPromptPanel("jump_to", inputValue: self.player.info.videoPosition?.stringRepresentationWithPrecision(3)) { input in
+    Utility.quickPromptPanel("jump_to") { input in
       if let vt = VideoTime(input) {
-        self.player.seek(absoluteSecond: vt.second)
+        self.player.seek(absoluteSecond: Double(vt.second))
       }
     }
   }
@@ -147,7 +136,7 @@ extension MainMenuActionHandler {
   }
 
   @objc func menuABLoop(_ sender: NSMenuItem) {
-    player.mainWindow.abLoop()
+    player.abLoop()
   }
 
   @objc func menuFileLoop(_ sender: NSMenuItem) {
@@ -165,12 +154,8 @@ extension MainMenuActionHandler {
 
   @objc func menuChapterSwitch(_ sender: NSMenuItem) {
     let index = sender.tag
-    guard let chapter = player.playChapter(index) else {
-      Logger.log("Cannot switch to chapter \(index) because it was not found! Will ignore request and reload chapters instead",
-                 subsystem: player.subsystem)
-      player.getChapters()
-      return
-    }
+    player.playChapter(index)
+    let chapter = player.info.chapters[index]
     player.sendOSD(.chapter(chapter.title))
   }
 
@@ -214,9 +199,8 @@ extension MainMenuActionHandler {
   @objc func menuChangeCrop(_ sender: NSMenuItem) {
     if let cropStr = sender.representedObject as? String {
       if cropStr == "Custom" {
-        player.mainWindow.sidebars.hideAllSideBars {
-          self.player.mainWindow.interactiveMode
-            .enter(mode: .crop, selectWholeVideoByDefault: true)
+        player.mainWindow.hideSideBar {
+          self.player.mainWindow.enterInteractiveMode(.crop, selectWholeVideoByDefault: true)
         }
         return
       }
@@ -232,7 +216,7 @@ extension MainMenuActionHandler {
     }
   }
 
-  @objc func menuToggleFlip(_ sender: NSMenuItem? = nil) {
+  @objc func menuToggleFlip(_ sender: NSMenuItem) {
     if player.info.flipFilter == nil {
       player.setFlip(true)
     } else {
@@ -240,7 +224,7 @@ extension MainMenuActionHandler {
     }
   }
 
-  @objc func menuToggleMirror(_ sender: NSMenuItem? = nil) {
+  @objc func menuToggleMirror(_ sender: NSMenuItem) {
     if player.info.mirrorFilter == nil {
       player.setMirror(true)
     } else {
@@ -251,56 +235,11 @@ extension MainMenuActionHandler {
   @objc func menuToggleDeinterlace(_ sender: NSMenuItem) {
     player.toggleDeinterlace(sender.state != .on)
   }
-
-  @objc
-  func menuToggleVideoFilterString(_ sender: NSMenuItem) {
-    if let string = (sender.representedObject as? String) {
-      menuToggleFilterString(string, forType: MPVProperty.vf)
-    }
-  }
-
-  private func menuToggleFilterString(_ string: String, forType type: String) {
-    let isVideo = type == MPVProperty.vf
-    if let filter = MPVFilter(rawString: string) {
-      // Removing a filter based on its position within the filter list is the preferred way to do
-      // it as per discussion with the mpv project. Search the list of filters and find the index
-      // of the specified filter (if present).
-      if let index = player.mpv.getFilters(type).firstIndex(of: filter) {
-        // remove
-        if isVideo {
-          _ = player.removeVideoFilter(filter, index)
-        } else {
-          _ = player.removeAudioFilter(filter, index)
-        }
-      } else {
-        // add
-        if isVideo {
-          if !player.addVideoFilter(filter) {
-            Utility.showAlert("filter.incorrect")
-          }
-        } else {
-          if !player.addAudioFilter(filter) {
-            Utility.showAlert("filter.incorrect")
-          }
-        }
-      }
-    }
-    AppDelegate.shared.vfWindow.reloadTable()
-  }
 }
 
 // MARK: - Audio
 
 extension MainMenuActionHandler {
-  @objc func menuLoadExternalAudio(_ sender: NSMenuItem) {
-    let currentDir = player.info.currentURL?.deletingLastPathComponent()
-    Utility.quickOpenPanel(title: "Load external audio file", chooseDir: false, dir: currentDir,
-                           sheetWindow: player.currentWindow,
-                           allowedFileTypes: Utility.playableFileExt) { url in
-      self.player.loadExternalAudioFile(url)
-    }
-  }
-
   @objc func menuChangeVolume(_ sender: NSMenuItem) {
     if let volumeDelta = sender.representedObject as? Int {
       let newVolume = Double(volumeDelta) + player.info.volume
@@ -326,35 +265,15 @@ extension MainMenuActionHandler {
   @objc func menuResetAudioDelay(_ sender: NSMenuItem) {
     player.setAudioDelay(0)
   }
-
-  @objc
-  func menuToggleAudioFilterString(_ sender: NSMenuItem) {
-    if let string = (sender.representedObject as? String) {
-      menuToggleFilterString(string, forType: MPVProperty.af)
-    }
-  }
 }
 
 // MARK: - Sub
 
 extension MainMenuActionHandler {
   @objc func menuLoadExternalSub(_ sender: NSMenuItem) {
-    let currentDir = player.info.currentURL?.deletingLastPathComponent()
-    // In addition to subtitle files allow the user to choose video files as mpv will look for and
-    // load embedded subtitle streams in the video file.
-    Utility.quickOpenPanel(title: "Load external subtitle", chooseDir: false, dir: currentDir,
-                           sheetWindow: player.currentWindow,
-                           allowedFileTypes: Utility.containsSubExt) { url in
+    Utility.quickOpenPanel(title: "Load external subtitle file", chooseDir: false) { url in
       self.player.loadExternalSubFile(url, delay: true)
     }
-  }
-
-  @objc func menuToggleSubVisibility(_ sender: NSMenuItem) {
-    player.toggleSubVisibility()
-  }
-
-  @objc func menuToggleSecondSubVisibility(_ sender: NSMenuItem) {
-    player.toggleSecondSubVisibility()
   }
 
   @objc func menuChangeSubDelay(_ sender: NSMenuItem) {
@@ -394,32 +313,47 @@ extension MainMenuActionHandler {
   }
 
   @objc func menuSubFont(_ sender: NSMenuItem) {
-    player.chooseSubFont()
+    Utility.quickFontPickerWindow() {
+      self.player.setSubFont($0 ?? "")
+    }
   }
 
-  @objc func menuFindOnlineSub(_ sender: NSMenuItem? = nil) {
+  @objc func menuFindOnlineSub(_ sender: NSMenuItem) {
     // return if last search is not finished
     guard let url = player.info.currentURL, !player.isSearchingOnlineSubtitle else { return }
 
     player.isSearchingOnlineSubtitle = true
-    OnlineSubtitle.search(forFile: url, player: player, providerID: sender?.representedObject as? String) { urls in
-      if urls.isEmpty {
-        self.player.sendOSD(.foundSub(0))
-      } else {
-        for url in urls {
-          Logger.log("Saved subtitle to \(url.path)")
-          self.player.loadExternalSubFile(url)
+    OnlineSubtitle.getSubtitle(forFile: url, playerCore: player) { subtitles in
+      // send osd in main thread
+      self.player.sendOSD(.foundSub(subtitles.count))
+      guard !subtitles.isEmpty else {
+        self.player.isSearchingOnlineSubtitle = false
+        return
+      }
+      // download them
+      for sub in subtitles {
+        sub.download { result in
+          switch result {
+          case .ok(let urls):
+            for url in urls {
+              Logger.log("Saved subtitle to \(url.path)")
+              self.player.loadExternalSubFile(url)
+            }
+            self.player.sendOSD(.downloadedSub(
+              urls.map({ $0.lastPathComponent }).joined(separator: "\n")
+            ))
+            self.player.info.haveDownloadedSub = true
+          case .failed:
+            self.player.sendOSD(.networkError)
+          }
         }
-        self.player.sendOSD(.downloadedSub(
-          urls.map({ $0.lastPathComponent }).joined(separator: "\n")
-        ))
       }
       self.player.isSearchingOnlineSubtitle = false
     }
   }
 
-  @objc func saveDownloadedSub(_ sender: NSMenuItem? = nil) {
-    let selected = player.info.$subTracks.withLock { $0.filter { $0.id == player.info.sid } }
+  @objc func saveDownloadedSub(_ sender: NSMenuItem) {
+    let selected = player.info.subTracks.filter { $0.id == player.info.sid }
     guard selected.count > 0 else {
       Utility.showAlert("sub.no_selected")
 
@@ -433,24 +367,24 @@ extension MainMenuActionHandler {
     }
     let subURL = URL(fileURLWithPath: path)
     let subFileName = subURL.lastPathComponent
-    let windowTitle = NSLocalizedString("alert.sub.save_downloaded.title", comment: "Save Downloaded Subtitle")
-    Utility.quickSavePanel(title: windowTitle, filename: subFileName, sheetWindow: player.currentWindow) { (destURL) in
+    Utility.quickSavePanel(title: NSLocalizedString("alert.sub.save_downloaded.title",
+        comment: "Save Downloaded Subtitle"), filename: subFileName) { (destURL) in
       do {
         // The Save panel checks to see if a file already exists and if so asks if it should be
         // replaced. The quickSavePanel would not have called this code if the user canceled, so if
         // the destination file already exists move it to the trash.
         do {
           try FileManager.default.trashItem(at: destURL, resultingItemURL: nil)
-            Logger.log("Trashed existing subtitle file \(destURL)")
-          } catch CocoaError.fileNoSuchFile {
-            // Expected, ignore error. The Apple Secure Coding Guide in the section Race Conditions
-            // and Secure File Operations recommends attempting an operation and handling errors
-            // gracefully instead of trying to figure out ahead of time whether the operation will
-            // succeed.
-          }
-          try FileManager.default.copyItem(at: subURL, to: destURL)
-          Logger.log("Saved downloaded subtitle to \(destURL.path)")
-          self.player.sendOSD(.savedSub)
+          Logger.log("Trashed existing subtitle file \(destURL)")
+        } catch CocoaError.fileNoSuchFile {
+          // Expected, ignore error. The Apple Secure Coding Guide in the section Race Conditions
+          // and Secure File Operations recommends attempting an operation and handling errors
+          // gracefully instead of trying to figure out ahead of time whether the operation will
+          // succeed.
+        }
+        try FileManager.default.copyItem(at: subURL, to: destURL)
+        Logger.log("Saved downloaded subtitle to \(destURL.path)")
+        self.player.sendOSD(.savedSub)
       } catch let error as NSError {
         Utility.showAlert("error_saving_file", arguments: ["subtitle", error.localizedDescription])
       }
@@ -464,21 +398,5 @@ extension MainMenuActionHandler {
     case 2: player.mpv.command(.cycle, args: ["sub"])
     default: break
     }
-  }
-
-  func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-    switch menuItem.action {
-    case #selector(menuDeleteCurrentFile(_:)), #selector(menuShowCurrentFileInFinder(_:)):
-      return player.info.currentURL != nil && !player.info.isNetworkResource
-    default:
-      break
-    }
-    return true
-  }
-
-  // MARK: - Plugin
-
-  @objc func showPluginsPanel(_ sender: NSMenuItem) {
-    player.mainWindow.sidebars.show(sidebar: .plugins)
   }
 }

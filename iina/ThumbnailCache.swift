@@ -8,7 +8,7 @@
 
 import Cocoa
 
-fileprivate let subsystem = Logger.makeSubsystem("thumbcache", ["photo.stack"])
+fileprivate let subsystem = Logger.Subsystem(rawValue: "thumbcache")
 
 class ThumbnailCache {
   private typealias CacheVersion = UInt8
@@ -22,10 +22,6 @@ class ThumbnailCache {
   private static let imageProperties: [NSBitmapImageRep.PropertyKey: Any] = [
     .compressionFactor: 0.75
   ]
-  
-  private static func log(_ message: @autoclosure () -> String, level: Logger.Level = .debug) {
-    Logger.log(message, level: level, subsystem: subsystem)
-  }
 
   static func fileExists(forName name: String) -> Bool {
     return FileManager.default.fileExists(atPath: urlFor(name).path)
@@ -33,19 +29,19 @@ class ThumbnailCache {
 
   static func fileIsCached(forName name: String, forVideo videoPath: URL?) -> Bool {
     guard let fileAttr = try? FileManager.default.attributesOfItem(atPath: videoPath!.path) else {
-      log("Cannot get video file attributes", level: .error)
+      Logger.log("Cannot get video file attributes", level: .error, subsystem: subsystem)
       return false
     }
 
     // file size
     guard let fileSize = fileAttr[.size] as? FileSize else {
-      log("Cannot get video file size", level: .error)
+      Logger.log("Cannot get video file size", level: .error, subsystem: subsystem)
       return false
     }
 
     // modified date
     guard let fileModifiedDate = fileAttr[.modificationDate] as? Date else {
-      log("Cannot get video file modification date", level: .error)
+      Logger.log("Cannot get video file modification date", level: .error, subsystem: subsystem)
       return false
     }
     let fileTimestamp = FileTimestamp(fileModifiedDate.timeIntervalSince1970)
@@ -53,7 +49,7 @@ class ThumbnailCache {
     // Check metadate in the cache
     if self.fileExists(forName: name) {
       guard let file = try? FileHandle(forReadingFrom: urlFor(name)) else {
-        log("Cannot open cache file.", level: .error)
+        Logger.log("Cannot open cache file.", level: .error, subsystem: subsystem)
         return false
       }
 
@@ -70,7 +66,7 @@ class ThumbnailCache {
   /// Write thumbnail cache to file.
   /// This method is expected to be called when the file doesn't exist.
   static func write(_ thumbnails: [FFThumbnail], forName name: String, forVideo videoPath: URL?) {
-    log("Writing thumbnail cache...")
+    Logger.log("Writing thumbnail cache...", subsystem: subsystem)
 
     let maxCacheSize = Preference.integer(for: .maxThumbnailPreviewCacheSize) * FloatingPointByteCountFormatter.PrefixFactor.mi.rawValue
     if maxCacheSize == 0 {
@@ -81,11 +77,11 @@ class ThumbnailCache {
 
     let pathURL = urlFor(name)
     guard FileManager.default.createFile(atPath: pathURL.path, contents: nil, attributes: nil) else {
-      log("Cannot create file.", level: .error)
+      Logger.log("Cannot create file.", level: .error, subsystem: subsystem)
       return
     }
     guard let file = try? FileHandle(forWritingTo: pathURL) else {
-      log("Cannot write to file.", level: .error)
+      Logger.log("Cannot write to file.", level: .error, subsystem: subsystem)
       return
     }
 
@@ -94,13 +90,13 @@ class ThumbnailCache {
     file.write(versionData)
 
     guard let fileAttr = try? FileManager.default.attributesOfItem(atPath: videoPath!.path) else {
-      log("Cannot get video file attributes", level: .error)
+      Logger.log("Cannot get video file attributes", level: .error, subsystem: subsystem)
       return
     }
 
     // file size
     guard let fileSize = fileAttr[.size] as? FileSize else {
-      log("Cannot get video file size", level: .error)
+      Logger.log("Cannot get video file size", level: .error, subsystem: subsystem)
       return
     }
     let fileSizeData = Data(bytesOf: fileSize)
@@ -108,7 +104,7 @@ class ThumbnailCache {
 
     // modified date
     guard let fileModifiedDate = fileAttr[.modificationDate] as? Date else {
-      log("Cannot get video file modification date", level: .error)
+      Logger.log("Cannot get video file modification date", level: .error, subsystem: subsystem)
       return
     }
     let fileTimestamp = FileTimestamp(fileModifiedDate.timeIntervalSince1970)
@@ -119,11 +115,11 @@ class ThumbnailCache {
     for tb in thumbnails {
       let timestampData = Data(bytesOf: tb.realTime)
       guard let tiffData = tb.image?.tiffRepresentation else {
-        log("Cannot generate tiff data.", level: .error)
+        Logger.log("Cannot generate tiff data.", level: .error, subsystem: subsystem)
         return
       }
       guard let jpegData = NSBitmapImageRep(data: tiffData)?.representation(using: .jpeg, properties: imageProperties) else {
-        log("Cannot generate jpeg data.", level: .error)
+        Logger.log("Cannot generate jpeg data.", level: .error, subsystem: subsystem)
         return
       }
       let blockLength = Int64(timestampData.count + jpegData.count)
@@ -134,20 +130,20 @@ class ThumbnailCache {
     }
 
     CacheManager.shared.needsRefresh = true
-    log("Finished writing thumbnail cache.")
+    Logger.log("Finished writing thumbnail cache.", subsystem: subsystem)
   }
 
   /// Read thumbnail cache to file.
   /// This method is expected to be called when the file exists.
   static func read(forName name: String) -> [FFThumbnail]? {
-    log("Reading thumbnail cache...")
+    Logger.log("Reading thumbnail cache...", subsystem: subsystem)
 
     let pathURL = urlFor(name)
     guard let file = try? FileHandle(forReadingFrom: pathURL) else {
-      log("Cannot open file.", level: .error)
+      Logger.log("Cannot open file.", level: .error, subsystem: subsystem)
       return nil
     }
-    log("Reading from \(pathURL.path)")
+    Logger.log("Reading from \(pathURL.path)", subsystem: subsystem)
 
     var result: [FFThumbnail] = []
 
@@ -163,7 +159,7 @@ class ThumbnailCache {
       // length and timestamp
       guard let blockLength = file.read(type: Int64.self),
             let timestamp = file.read(type: Double.self) else {
-        log("Cannot read image header. Cache file will be deleted.", level: .warning)
+        Logger.log("Cannot read image header. Cache file will be deleted.", level: .warning, subsystem: subsystem)
         file.closeFile()
         deleteCacheFile(at: pathURL)
         return nil
@@ -171,7 +167,7 @@ class ThumbnailCache {
       // jpeg
       let jpegData = file.readData(ofLength: Int(blockLength) - MemoryLayout.size(ofValue: timestamp))
       guard let image = NSImage(data: jpegData) else {
-        log("Cannot read image. Cache file will be deleted.", level: .warning)
+        Logger.log("Cannot read image. Cache file will be deleted.", level: .warning, subsystem: subsystem)
         file.closeFile()
         deleteCacheFile(at: pathURL)
         return nil
@@ -184,13 +180,8 @@ class ThumbnailCache {
     }
 
     file.closeFile()
-    log("Finished reading thumbnail cache, \(result.count) in total")
+    Logger.log("Finished reading thumbnail cache, \(result.count) in total", subsystem: subsystem)
     return result
-  }
-
-  static func clearThumbnailCache() {
-    try? FileManager.default.removeItem(atPath: Utility.thumbnailCacheURL.path)
-    Utility.createDirIfNotExist(url: Utility.thumbnailCacheURL)
   }
 
   private static func deleteCacheFile(at pathURL: URL) {
@@ -198,7 +189,7 @@ class ThumbnailCache {
     do {
       try FileManager.default.removeItem(at: pathURL)
     } catch {
-      log("Cannot delete corrupted cache.", level: .error)
+      Logger.log("Cannot delete corrupted cache.", level: .error, subsystem: subsystem)
     }
   }
 

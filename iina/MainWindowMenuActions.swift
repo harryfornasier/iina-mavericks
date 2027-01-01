@@ -11,23 +11,68 @@ import Cocoa
 extension MainWindowController {
 
   @objc func menuShowPlaylistPanel(_ sender: NSMenuItem) {
-    handleIINACommand(.playlistPanel)
+    if sideBarStatus == .hidden || sideBarStatus == .settings {
+      playlistView.pleaseSwitchToTab(.playlist)
+      playlistButtonAction(sender)
+    } else {
+      if playlistView.currentTab != .playlist {
+        playlistView.pleaseSwitchToTab(.playlist)
+      } else {
+        playlistButtonAction(sender)
+      }
+    }
   }
 
   @objc func menuShowChaptersPanel(_ sender: NSMenuItem) {
-    handleIINACommand(.chapterPanel)
+    if sideBarStatus == .hidden || sideBarStatus == .settings {
+      playlistView.pleaseSwitchToTab(.chapters)
+      playlistButtonAction(sender)
+    } else {
+      if playlistView.currentTab != .chapters {
+        playlistView.pleaseSwitchToTab(.chapters)
+      } else {
+        playlistButtonAction(sender)
+      }
+    }
   }
 
   @objc func menuShowVideoQuickSettings(_ sender: NSMenuItem) {
-    handleIINACommand(.videoPanel)
+    if sideBarStatus == .hidden || sideBarStatus == .playlist {
+      quickSettingView.pleaseSwitchToTab(.video)
+      settingsButtonAction(sender)
+    } else {
+      if quickSettingView.currentTab != .video {
+        quickSettingView.pleaseSwitchToTab(.video)
+      } else {
+        settingsButtonAction(sender)
+      }
+    }
   }
 
   @objc func menuShowAudioQuickSettings(_ sender: NSMenuItem) {
-    handleIINACommand(.audioPanel)
+    if sideBarStatus == .hidden || sideBarStatus == .playlist {
+      quickSettingView.pleaseSwitchToTab(.audio)
+      settingsButtonAction(sender)
+    } else {
+      if quickSettingView.currentTab != .audio {
+        quickSettingView.pleaseSwitchToTab(.audio)
+      } else {
+        settingsButtonAction(sender)
+      }
+    }
   }
 
   @objc func menuShowSubQuickSettings(_ sender: NSMenuItem) {
-    handleIINACommand(.subPanel)
+    if sideBarStatus == .hidden || sideBarStatus == .playlist {
+      quickSettingView.pleaseSwitchToTab(.sub)
+      settingsButtonAction(sender)
+    } else {
+      if quickSettingView.currentTab != .sub {
+        quickSettingView.pleaseSwitchToTab(.sub)
+      } else {
+        settingsButtonAction(sender)
+      }
+    }
   }
 
   @objc func menuChangeWindowSize(_ sender: NSMenuItem) {
@@ -38,32 +83,32 @@ extension MainWindowController {
     //  3: fit screen
     //  10: smaller size
     //  11: bigger size
-    switch sender.tag {
+    let size = sender.tag
+    guard let window = window, !fsState.isFullscreen else { return }
+
+    let screenFrame = (window.screen ?? NSScreen.main!).visibleFrame
+    let newFrame: NSRect
+    let sizeMap: [Double] = [0.5, 1, 2]
+    let scaleStep: CGFloat = 25
+
+    switch size {
+    // scale
     case 0, 1, 2:
-      setWindowScale([0.5, 1, 2][sender.tag])
+      setWindowScale(sizeMap[size])
+      return
+    // fit screen
     case 3:
-      fitWindowToScreen()
+      window.center()
+      newFrame = window.frame.centeredResize(to: window.frame.size.shrink(toSize: screenFrame.size))
+    // bigger size
     case 10, 11:
-      stepWindowSize(bigger: sender.tag == 11)
+      let newWidth = window.frame.width + scaleStep * (size == 10 ? -1 : 1)
+      let newHeight = newWidth / (window.aspectRatio.width / window.aspectRatio.height)
+      newFrame = window.frame.centeredResize(to: NSSize(width: newWidth, height: newHeight).satisfyMinSizeWithSameAspectRatio(minSize))
     default:
       return
     }
-  }
 
-  func fitWindowToScreen() {
-    guard let window, !fsState.isFullscreen else { return }
-    let screenFrame = (window.screen ?? NSScreen.main!).visibleFrame
-    window.center()
-    let newFrame = window.frame.centeredResize(to: window.frame.size.shrink(toSize: screenFrame.size))
-    window.setFrame(newFrame, display: true, animate: true)
-  }
-
-  func stepWindowSize(bigger: Bool) {
-    guard let window, !fsState.isFullscreen else { return }
-    let newWidth = window.frame.width + (bigger ? 25 : -25)
-    let newHeight = newWidth / currentWindowAspectRatio.aspect
-    let newSize = NSSize(width: newWidth, height: newHeight).satisfyMinSizeWithSameAspectRatio(window.minSize)
-    let newFrame = window.frame.centeredResize(to: newSize)
     window.setFrame(newFrame, display: true, animate: true)
   }
 
@@ -71,13 +116,16 @@ extension MainWindowController {
     setWindowFloatingOnTop(!isOntop)
   }
 
-  @objc func menuLockAspectRatio(_ sender: NSMenuItem) {
-    let unlock = Preference.bool(for: .unlockWindowAspectRatio)
-    Preference.set(!unlock, for: .unlockWindowAspectRatio)
-  }
-
+  @available(macOS 10.12, *)
   @objc func menuTogglePIP(_ sender: NSMenuItem) {
-    togglePIP()
+    switch pipStatus {
+    case .notInPIP:
+      enterPIP()
+    case .inPIP:
+      exitPIP()
+    default:
+      return
+    }
   }
 
   @objc func menuToggleFullScreen(_ sender: NSMenuItem) {
@@ -95,9 +143,54 @@ extension MainWindowController {
         player.info.delogoFilter = nil
       }
     } else {
-      self.sidebars.hideAllSideBars {
-        self.interactiveMode.enter(mode: .delogo)
+      self.hideSideBar {
+        self.enterInteractiveMode(.freeSelecting)
       }
+    }
+  }
+
+  @objc
+  func menuToggleVideoFilterString(_ sender: NSMenuItem) {
+    if let string = (sender.representedObject as? String) {
+      menuToggleFilterString(string, forType: MPVProperty.vf)
+    }
+  }
+
+  @objc
+  func menuToggleAudioFilterString(_ sender: NSMenuItem) {
+    if let string = (sender.representedObject as? String) {
+      menuToggleFilterString(string, forType: MPVProperty.af)
+    }
+  }
+
+  private func menuToggleFilterString(_ string: String, forType type: String) {
+    let isVideo = type == MPVProperty.vf
+    if let filter = MPVFilter(rawString: string) {
+      // Removing a filter based on its position within the filter list is the preferred way to do
+      // it as per discussion with the mpv project. Search the list of filters and find the index
+      // of the specified filter (if present).
+      if let index = player.mpv.getFilters(type).firstIndex(of: filter) {
+        // remove
+        if isVideo {
+          _ = player.removeVideoFilter(filter, index)
+        } else {
+          _ = player.removeAudioFilter(filter, index)
+        }
+      } else {
+        // add
+        if isVideo {
+          if !player.addVideoFilter(filter) {
+            Utility.showAlert("filter.incorrect")
+          }
+        } else {
+          if !player.addAudioFilter(filter) {
+            Utility.showAlert("filter.incorrect")
+          }
+        }
+      }
+    }
+    if let vfWindow = (NSApp.delegate as? AppDelegate)?.vfWindow, vfWindow.loaded {
+      vfWindow.reloadTable()
     }
   }
 }

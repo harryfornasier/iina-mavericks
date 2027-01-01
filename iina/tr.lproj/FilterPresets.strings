@@ -10,46 +10,46 @@
 
 
 "crop" = "Kırp";
-"crop.w" = "Genişlik (Saptanmış: Video Genişliği)";
-"crop.h" = "Yükseklik (Saptanmış: Video Yüksekliği)";
-"crop.x" = "X Orijini (Saptanmış: Merkez)";
-"crop.y" = "Y Orijini (Saptanmış: Merkez)";
+"crop.w" = "Genişlik (Varsayılan: Video Genişliği)";
+"crop.h" = "Yükseklik (Varsayılan: Video Yüksekliği)";
+"crop.x" = "X ekseninde (Varsayılan: Orta)";
+"crop.y" = "Y ekseninde (Varsayılan: Orta)";
 
 "expand" = "Genişlet";
-"expand.w" = "Genişlik (Saptanmış: Video Genişliği)";
-"expand.h" = "Yükseklik (Saptanmış: Video Yüksekliği)";
-"expand.x" = "X Orijini (Saptanmış: Merkez)";
-"expand.y" = "Y Orijini (Saptanmış: Merkez)";
-"expand.aspect" = "Bir en--boy oranına genişlet (örneğin: 4/3)";
+"expand.w" = "Genişlik (Varsayılan: Video Genişliği)";
+"expand.h" = "Yükseklik (Varsayılan: Video Yüksekliği)";
+"expand.x" = "X ekseninde (Varsayılan: Orta)";
+"expand.y" = "Y ekseninde (Varsayılan: Orta)";
+"expand.aspect" = "Belli bir en boy oranına genişlet (Mesela: 4/3)";
 "expand.round" = "Bu sayıya bölünebilir olması için yuvarla";
 
 "sharpen" = "Keskinleştir";
-"sharpen.msize" = "Matris boyutu";
+"sharpen.msize" = "Matrix boyutu";
 "sharpen.amount" = "Miktar";
 
-"blur" = "Bulanıklaştır";
-"blur.msize" = "Matris boyutu";
+"blur" = "Bulandır";
+"blur.msize" = "Matrix boyutu";
 "blur.amount" = "Miktar";
 
-"delogo" = "Logoyu Kaldır";
+"delogo" = "Logo kaldır";
 "delogo.w" = "Genişlik";
 "delogo.h" = "Yükseklik";
-"delogo.x" = "X Orijini";
-"delogo.y" = "Y Orijini";
+"delogo.x" = "X Ekseni";
+"delogo.y" = "Y Ekseni";
 
 "negative" = "Negatif";
 
-"vflip" = "Ters Çevir";
-"hflip" = "Yansıt";
+"vflip" = "Ters Çevir (Flip)";
+"hflip" = "Aynala";
 
-"lut3d" = "3B LUT";
-"lut3d.file" = "Dosya yolu (dosyayı girdi kutusuna da sürükleyip bırakabilirsiniz)";
-"lut3d.interp" = "Aradeğerleme kipi";
+"lut3d" = "3D LUT";
+"lut3d.file" = "Dosya";
+"lut3d.interp" = "İnterpolasyon modu";
 
 "custom_mpv" = "Özel (mpv)";
-"custom_mpv.name" = "Süzgeç adı";
-"custom_mpv.string" = "Süzgeç değeri";
+"custom_mpv.name" = "Filtre İsmi";
+"custom_mpv.string" = "Filtre Değeri";
 
 "custom_ffmpeg" = "Özel (FFmpeg)";
-"custom_ffmpeg.name" = "Süzgeç adı";
-"custom_ffmpeg.string" = "Süzgeç değeri";
+"custom_ffmpeg.name" = "Filtre İsmi";
+"custom_ffmpeg.string" = "Filtre Değeri";

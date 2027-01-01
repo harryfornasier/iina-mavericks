@@ -10,11 +10,16 @@ import Cocoa
 
 class PrefOSCToolbarDraggingItemViewController: NSViewController, NSPasteboardWriting {
 
+  override var nibName: NSNib.Name {
+    return NSNib.Name("PrefOSCToolbarDraggingItemViewController")
+  }
+
   var availableItemsView: PrefOSCToolbarAvailableItemsView?
   var buttonType: Preference.ToolBarButton
 
-  private let toolbarButton = NSButton()
-  private let descriptionLabel = NSTextField(labelWithString: "")
+  @IBOutlet weak var iconImageView: NSImageView!
+  @IBOutlet weak var descriptionLabel: NSTextField!
+
 
   init(buttonType: Preference.ToolBarButton) {
     self.buttonType = buttonType
@@ -25,39 +30,12 @@ class PrefOSCToolbarDraggingItemViewController: NSViewController, NSPasteboardWr
     fatalError("init(coder:) has not been implemented")
   }
 
-  override func loadView() {
-    let box = NSBox()
-    box.translatesAutoresizingMaskIntoConstraints = false
-    box.titlePosition = .noTitle
-
-    toolbarButton.translatesAutoresizingMaskIntoConstraints = false
-    toolbarButton.isEnabled = false
-
-    descriptionLabel.translatesAutoresizingMaskIntoConstraints = false
-    descriptionLabel.lineBreakMode = .byClipping
-
-    let contentView = box.contentView!
-    contentView.addSubview(toolbarButton)
-    contentView.addSubview(descriptionLabel)
-    toolbarButton.padding(.top(1), .bottom(1), .leading(4), from: box)
-    descriptionLabel.spacing(.leading(2), to: toolbarButton).padding(.trailing).center(.y, with: toolbarButton)
-
-    // TODO: Maybe not necessary; test on older macOS and decide whether to remove this
-    let container = NSView()
-    container.translatesAutoresizingMaskIntoConstraints = false
-    container.addSubview(box)
-    box.padding(.all)
-    view = container
-  }
-
   override func viewDidLoad() {
     super.viewDidLoad()
 
-    OSCToolbarButton.setStyle(of: toolbarButton, buttonType: buttonType)
-    // Button is actually disabled so that its mouseDown goes to its superview instead. But don't gray it out.
-    (toolbarButton.cell! as! NSButtonCell).imageDimsWhenDisabled = false
-
-    descriptionLabel.stringValue = buttonType.localizedDescription()
+    iconImageView.image = buttonType.image()
+    iconImageView.translatesAutoresizingMaskIntoConstraints = false
+    descriptionLabel.stringValue = buttonType.description()
   }
 
   func writableTypes(for pasteboard: NSPasteboard) -> [NSPasteboard.PasteboardType] {
@@ -72,10 +50,18 @@ class PrefOSCToolbarDraggingItemViewController: NSViewController, NSPasteboardWr
   }
 
   override func mouseDown(with event: NSEvent) {
-    guard let availableItemsView else { return }
-
-    guard let dragItem = OSCToolbarButton.buildDragItem(from: toolbarButton, pasteboardWriter: self, buttonType: buttonType) else { return }
-    view.beginDraggingSession(with: [dragItem], event: event, source: availableItemsView)
+    let dragItem = NSDraggingItem(pasteboardWriter: self)
+    dragItem.draggingFrame = NSRect(origin: view.convert(event.locationInWindow, from: nil),
+                                    size: NSSize(width: 24, height: 24))
+    dragItem.imageComponentsProvider = {
+      let imageComponent = NSDraggingImageComponent(key: .icon)
+      imageComponent.contents = self.buttonType.image()
+      imageComponent.frame = NSRect(origin: .zero, size: NSSize(width: 14, height: 14))
+      return [imageComponent]
+    }
+    if let availableItemsView = availableItemsView {
+      view.beginDraggingSession(with: [dragItem], event: event, source: availableItemsView)
+    }
   }
 
 }

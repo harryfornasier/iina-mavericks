@@ -1,5 +1,5 @@
 //
-//  PlaySliderCell.swift
+//  PlaySlider.swift
 //  iina
 //
 //  Created by lhc on 25/7/16.
@@ -8,16 +8,28 @@
 
 import Cocoa
 
-class PlaySliderCell: NSSliderCell {
-  unowned var _playerCore: PlayerCore!
-  var playerCore: PlayerCore {
-    if let player = _playerCore { return player }
+// These colors are for 10.13- only
+@available(macOS, obsoleted: 10.14)
+fileprivate extension NSColor {
+  static let darkKnobColor = NSColor(calibratedRed: 1, green: 1, blue: 1, alpha: 0.5)
+  static let lightKnobColor = NSColor(calibratedRed: 0.3, green: 0.3, blue: 0.3, alpha: 1)
+  static let darkBarColorLeft = NSColor(calibratedWhite: 1, alpha: 0.3)
+  static let darkBarColorRight = NSColor(calibratedWhite: 1, alpha: 0.1)
+  static let lightBarColorLeft = NSColor(calibratedRed: 0.239, green: 0.569, blue: 0.969, alpha: 1)
+  static let lightBarColorRight = NSColor(calibratedWhite: 0.5, alpha: 0.5)
+  static let lightChapterStrokeColor = NSColor(calibratedWhite: 0.4, alpha: 1)
+  static let darkChapterStrokeColor = NSColor(calibratedWhite: 0.2, alpha: 1)
+}
 
+class PlaySliderCell: NSSliderCell {
+
+  lazy var playerCore: PlayerCore = {
     let windowController = self.controlView!.window!.windowController
-    let player = (windowController as! PlayerWindowController).player
-    _playerCore = player
-    return player
-  }
+    if let mainWindowController = windowController as? MainWindowController {
+      return mainWindowController.player
+    }
+    return (windowController as! MiniPlayerWindowController).player
+  }()
 
   override var knobThickness: CGFloat {
     return knobWidth
@@ -28,10 +40,53 @@ class PlaySliderCell: NSSliderCell {
   let knobRadius: CGFloat = 1
   let barRadius: CGFloat = 1.5
 
-  private var knobColor = NSColor.mainSliderKnob
-  private var knobActiveColor = NSColor.mainSliderKnobActive
-  private var barColorLeft = NSColor.mainSliderBarLeft
-  private var barColorRight = NSColor.mainSliderBarRight
+  var isInDarkTheme: Bool = true {
+    didSet {
+      if #available(macOS 10.14, *) {} else {
+        self.knobColor = isInDarkTheme ? .darkKnobColor : .lightKnobColor
+        self.knobActiveColor = isInDarkTheme ? .darkKnobColor : .lightKnobColor
+        self.barColorLeft = isInDarkTheme ? .darkBarColorLeft : .lightBarColorLeft
+        self.barColorRight = isInDarkTheme ? .darkBarColorRight : .lightBarColorRight
+        self.chapterStrokeColor = isInDarkTheme ? .darkChapterStrokeColor : .lightChapterStrokeColor
+      }
+    }
+  }
+
+  private var knobColor: NSColor = {
+    if #available(macOS 10.14, *) {
+      return NSColor(named: .mainSliderKnob)!
+    } else {
+      return .darkKnobColor
+    }
+  }()
+  private var knobActiveColor: NSColor = {
+    if #available(macOS 10.14, *) {
+      return NSColor(named: .mainSliderKnobActive)!
+    } else {
+      return .darkKnobColor
+    }
+  }()
+  private var barColorLeft: NSColor = {
+    if #available(macOS 10.14, *) {
+      return NSColor(named: .mainSliderBarLeft)!
+    } else {
+      return .darkBarColorLeft
+    }
+  }()
+  private var barColorRight: NSColor = {
+    if #available(macOS 10.14, *) {
+      return NSColor(named: .mainSliderBarRight)!
+    } else {
+      return .darkBarColorRight
+    }
+  }()
+  private var chapterStrokeColor: NSColor = {
+    if #available(macOS 10.14, *) {
+      return NSColor(named: .mainSliderBarChapterStroke)!
+    } else {
+      return .darkChapterStrokeColor
+    }
+  }()
 
   var drawChapters = Preference.bool(for: .showChapterPos)
 
@@ -42,61 +97,50 @@ class PlaySliderCell: NSSliderCell {
     maxValue = 100
   }
 
-  // MARK:- Displaying the Cell
-
   override func drawKnob(_ knobRect: NSRect) {
-    let isLightTheme = !controlView!.window!.effectiveAppearance.isDark
-    if isLightTheme {
-      drawKnobWithShadow(knobRect: knobRect)
-    } else {
-      drawKnobOnly(knobRect: knobRect)
-    }
-  }
-
-  @discardableResult
-  private func drawKnobOnly(knobRect: NSRect) -> NSBezierPath {
     // Round the X position for cleaner drawing
     let rect = NSMakeRect(round(knobRect.origin.x),
                           knobRect.origin.y + 0.5 * (knobRect.height - knobHeight),
                           knobRect.width,
                           knobHeight)
+    let isLightTheme = !controlView!.window!.effectiveAppearance.isDark
+
+    if #available(macOS 10.14, *), isLightTheme {
+      NSGraphicsContext.saveGraphicsState()
+      let shadow = NSShadow()
+      shadow.shadowBlurRadius = 1
+      shadow.shadowColor = .controlShadowColor
+      shadow.shadowOffset = NSSize(width: 0, height: -0.5)
+      shadow.set()
+    }
 
     let path = NSBezierPath(roundedRect: rect, xRadius: knobRadius, yRadius: knobRadius)
     (isHighlighted ? knobActiveColor : knobColor).setFill()
     path.fill()
-    return path
-  }
 
-  private func drawKnobWithShadow(knobRect: NSRect) {
-    NSGraphicsContext.saveGraphicsState()
-
-    let shadow = NSShadow()
-    shadow.shadowBlurRadius = 1
-    shadow.shadowOffset = NSSize(width: 0, height: -0.5)
-    shadow.set()
-
-    let path = drawKnobOnly(knobRect: knobRect)
-
-    /// According to Apple's docs for `NSShadow`: `The default shadow color is black with an alpha of 1/3`
-    if let shadowColor = shadow.shadowColor {
+    if #available(macOS 10.14, *), isLightTheme {
       path.lineWidth = 0.4
-      shadowColor.setStroke()
+      NSColor.controlShadowColor.setStroke()
       path.stroke()
+      NSGraphicsContext.restoreGraphicsState()
     }
-    NSGraphicsContext.restoreGraphicsState()
   }
 
   override func knobRect(flipped: Bool) -> NSRect {
     let slider = self.controlView as! NSSlider
-    let barRect = barRect(flipped: flipped)
+    let barRect = super.barRect(flipped: flipped)
     let percentage = slider.doubleValue / (slider.maxValue - slider.minValue)
-    // The usable width of the bar is reduced by the width of the knob.
-    let effectiveBarWidth = barRect.width - knobWidth
-    let pos = barRect.origin.x + CGFloat(percentage) * effectiveBarWidth
+    let pos = min(CGFloat(percentage) * barRect.width, barRect.width - 1);
     let rect = super.knobRect(flipped: flipped)
+    let flippedMultiplier = flipped ? CGFloat(-1) : CGFloat(1)
 
-    let height: CGFloat = (barRect.origin.y - rect.origin.y) * 2 + barRect.height
-    return NSMakeRect(pos, rect.origin.y, knobWidth, height)
+    let height: CGFloat
+    if #available(macOS 10.16, *) {
+      height = (barRect.origin.y - rect.origin.y) * 2 + barRect.height
+    } else {
+      height = rect.height
+    }
+    return NSMakeRect(pos - flippedMultiplier * 0.5 * knobWidth, rect.origin.y, knobWidth, height)
   }
 
   override func drawBar(inside rect: NSRect, flipped: Bool) {
@@ -121,34 +165,21 @@ class PlaySliderCell: NSSliderCell {
     }
 
     NSGraphicsContext.saveGraphicsState()
-    let barRect: NSRect = rect
-    let path = NSBezierPath(roundedRect: barRect, xRadius: barRadius, yRadius: barRadius)
-
-    // draw chapters
-    // add a rect for each chapter indicator line
-    let chapterClip = NSBezierPath()
-    if drawChapters {
-      // When streaming if the audio stream is changed mpv will momentarily reset the video duration
-      // to zero. Not useful to draw the chapter marks when the duration is unknown.
-      if let totalSec = info.videoDuration?.second, totalSec != 0 {
-        let chapters = info.chapters
-        if chapters.count > 1 {
-          for chapt in chapters[1...] {
-            let chapPos = CGFloat(chapt.time.second) / CGFloat(totalSec) * barRect.width
-            let rect = NSRect(x: chapPos - 0.5, y: barRect.origin.y, width: 1, height: barRect.height)
-            chapterClip.append(NSBezierPath(rect: rect))
-          }
-        }
-      }
+    let barRect: NSRect
+    if #available(macOS 10.16, *) {
+      barRect = rect
+    } else {
+      barRect = NSMakeRect(rect.origin.x, rect.origin.y + 1, rect.width, rect.height - 2)
     }
+    let path = NSBezierPath(roundedRect: barRect, xRadius: barRadius, yRadius: barRadius)
 
     // draw left
     let pathLeftRect : NSRect = NSMakeRect(barRect.origin.x, barRect.origin.y, progress, barRect.height)
-    let clipL = NSBezierPath(rect: pathLeftRect)
-    clipL.append(chapterClip.reversed)
-    clipL.addClip()
+    NSBezierPath(rect: pathLeftRect).addClip();
 
-    if controlView!.window!.effectiveAppearance.isDark {
+    if #available(macOS 10.14, *), !controlView!.window!.effectiveAppearance.isDark {
+      // Draw knob shadow in 10.14+ light theme
+    } else {
       // Clip 1px around the knob
       path.append(NSBezierPath(rect: NSRect(x: knobPos - 1, y: barRect.origin.y, width: knobWidth + 2, height: barRect.height)).reversed);
     }
@@ -159,21 +190,41 @@ class PlaySliderCell: NSSliderCell {
 
     // draw right
     NSGraphicsContext.saveGraphicsState()
-
     let pathRight = NSMakeRect(barRect.origin.x + progress, barRect.origin.y, barRect.width - progress, barRect.height)
-    let clipR = NSBezierPath(rect: pathRight)
-    clipR.append(chapterClip.reversed)
-    clipR.addClip()
-
+    NSBezierPath(rect: pathRight).setClip()
     barColorRight.setFill()
     path.fill()
     NSGraphicsContext.restoreGraphicsState()
+
+    // draw chapters
+    NSGraphicsContext.saveGraphicsState()
+    if drawChapters {
+      if let totalSec = info.videoDuration?.second {
+        chapterStrokeColor.setStroke()
+        var chapters = info.chapters
+        if chapters.count > 0 {
+          chapters.remove(at: 0)
+          chapters.forEach { chapt in
+            let chapPos = CGFloat(chapt.time.second) / CGFloat(totalSec) * barRect.width
+            let linePath = NSBezierPath()
+            linePath.move(to: NSPoint(x: chapPos, y: barRect.origin.y))
+            linePath.line(to: NSPoint(x: chapPos, y: barRect.origin.y + barRect.height))
+            linePath.stroke()
+          }
+        }
+      }
+    }
+    NSGraphicsContext.restoreGraphicsState()
   }
 
-  // MARK:- Tracking the Mouse
+  override func barRect(flipped: Bool) -> NSRect {
+    let rect = super.barRect(flipped: flipped)
+    return NSMakeRect(0, rect.origin.y, rect.width + rect.origin.x * 2, rect.height)
+  }
+
 
   override func startTracking(at startPoint: NSPoint, in controlView: NSView) -> Bool {
-    isPausedBeforeSeeking = playerCore.info.state == .paused
+    isPausedBeforeSeeking = playerCore.info.isPaused
     let result = super.startTracking(at: startPoint, in: controlView)
     if result {
       playerCore.pause()
@@ -188,4 +239,5 @@ class PlaySliderCell: NSSliderCell {
     }
     super.stopTracking(last: lastPoint, current: stopPoint, in: controlView, mouseIsUp: flag)
   }
+
 }

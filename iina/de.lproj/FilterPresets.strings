@@ -25,11 +25,11 @@
 
 "sharpen" = "Schärfen";
 "sharpen.msize" = "Matrizengröße";
-"sharpen.amount" = "Stärke";
+"sharpen.amount" = "Intensität";
 
 "blur" = "Weichzeichnen";
 "blur.msize" = "Matrizengröße";
-"blur.amount" = "Stärke";
+"blur.amount" = "Intensität";
 
 "delogo" = "Logo entfernen";
 "delogo.w" = "Breite";

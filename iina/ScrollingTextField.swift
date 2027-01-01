@@ -54,7 +54,8 @@ class ScrollingTextField: NSTextField {
     appendedStringCopyWidth = NSAttributedString(string: appendedStringCopy, attributes: attributes).size().width
     scrollingString = NSAttributedString(string: stringValue + appendedStringCopy, attributes: attributes)
     state = .scroll
-    scrollingTimer = Timer.scheduledTimerInCommonMode(timeInterval: updateInterval, target: self, selector: #selector(moveText))
+    scrollingTimer = Timer.scheduledTimer(timeInterval: updateInterval, target: self, selector: #selector(moveText),
+                                          userInfo: nil, repeats: true)
   }
 
   private func reset() {
