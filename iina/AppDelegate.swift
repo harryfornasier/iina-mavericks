@@ -8,7 +8,6 @@
 
 import Cocoa
 import MediaPlayer
-import Sparkle
 
 /** Max time interval for repeated `application(_:openFile:)` calls. */
 fileprivate let OpenFileRepeatTime = TimeInterval(0.2)
@@ -127,8 +126,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     if FirstRunManager.isFirstRun(for: .init("firstLaunchAfter\(version)")) {
       guideWindow.show(pages: [.highlights])
     }
-
-    SUUpdater.shared().feedURL = URL(string: Preference.bool(for: .receiveBetaUpdate) ? AppData.appcastBetaLink : AppData.appcastLink)!
 
     // handle arguments
     let arguments = ProcessInfo.processInfo.arguments.dropFirst()
@@ -514,6 +511,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
   @IBAction func showHistoryWindow(_ sender: AnyObject) {
     historyWindow.showWindow(self)
+  }
+
+  /// Official updates don't run on OS X 10.9, so there is no automatic updater.
+  @IBAction func checkForUpdates(_ sender: AnyObject) {
+    NSWorkspace.shared.open(URL(string: AppData.updatesLink)!)
   }
 
   @IBAction func showHighlights(_ sender: AnyObject) {

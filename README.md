@@ -14,10 +14,29 @@
 
 ---
 
+## OS X Mavericks port
+
+This branch is IINA 1.3.0 (May 2022) ported to OS X 10.9. 1.3.0 is the last release that supported anything older than 10.13. Only Intel Macs are supported.
+
+**Status: experimental.** See the CI run for the latest build. It has to be tested on a real 10.9 system.
+
+Differences from IINA 1.3.0:
+
+- The system title bar stays visible above the video, because 10.9 can't draw content underneath it.
+- Controls have a plain background instead of a blurred one, and there is only a light theme before 10.14.
+- Picture-in-picture, Touch Bar, trackpad pinch and Force Touch need newer systems.
+- There is no automatic updater. Official updates don't run on 10.9.
+
+To build it, run the following on a Mac, then build the `iina` scheme with `ARCHS=x86_64 MACOSX_DEPLOYMENT_TARGET=10.9`. Xcode 13 is the last version that officially supports that target. `.github/workflows/ci.yml` shows how to use a newer one.
+
+```console
+./other/download_libs.sh
+./other/patch_libs_for_mavericks.sh
+```
+
 ## Features
 
 * Based on [mpv](https://github.com/mpv-player/mpv), which provides the best decoding capacity on macOS
-* Designed with modern versions of macOS (10.11+) in mind
 * All the features you need for video and music: subtitles, playlists, chapters…and much, much more!
 * Force Touch, picture-in-picture and advanced Touch Bar support
 * Customizable user interface including multiple color schemes and on screen controller (OSC) layout positioning
