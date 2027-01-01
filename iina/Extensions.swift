@@ -503,17 +503,6 @@ extension NSImage {
     return image
   }
 
-  static func maskImage(cornerRadius: CGFloat) -> NSImage {
-    let image = NSImage(size: NSSize(width: cornerRadius * 2, height: cornerRadius * 2), flipped: false) { rectangle in
-      let bezierPath = NSBezierPath(roundedRect: rectangle, xRadius: cornerRadius, yRadius: cornerRadius)
-      NSColor.black.setFill()
-      bezierPath.fill()
-      return true
-    }
-    image.capInsets = NSEdgeInsets(top: cornerRadius, left: cornerRadius, bottom: cornerRadius, right: cornerRadius)
-    return image
-  }
-
   func rotate(_ degree: Int) -> NSImage {
     var degree = ((degree % 360) + 360) % 360
     guard degree % 90 == 0 && degree != 0 else { return self }

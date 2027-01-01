@@ -96,9 +96,9 @@ class MainWindowController: PlayerWindowController {
   var cropSettingsView: CropBoxViewController?
 
   @available(macOS 10.10, *)
-  private lazy var magnificationGestureRecognizer: NSMagnificationGestureRecognizer = {
+  private func makeMagnificationGestureRecognizer() -> NSMagnificationGestureRecognizer {
     return NSMagnificationGestureRecognizer(target: self, action: #selector(MainWindowController.handleMagnifyGesture(recognizer:)))
-  }()
+  }
 
   /** For auto hiding UI after a timeout. */
   var hideControlTimer: Timer?
@@ -471,11 +471,15 @@ class MainWindowController: PlayerWindowController {
   // MARK: - PIP
 
   @available(macOS 10.12, *)
-  lazy var pip: PIPViewController = {
+  var pip: PIPViewController {
+    if let pip = _pip as? PIPViewController { return pip }
     let pip = PIPViewController()
     pip.delegate = self
+    _pip = pip
     return pip
-  }()
+  }
+  // Stored properties can't have availability annotations
+  private var _pip: Any?
 
   var pipVideo: NSViewController!
 
@@ -540,7 +544,7 @@ class MainWindowController: PlayerWindowController {
     window.setIsVisible(true)
 
     // gesture recognizer
-    if #available(macOS 10.10, *) { cv.addGestureRecognizer(magnificationGestureRecognizer) }
+    if #available(macOS 10.10, *) { cv.addGestureRecognizer(makeMagnificationGestureRecognizer()) }
 
     player.initVideo()
 

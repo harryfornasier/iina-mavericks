@@ -51,7 +51,7 @@ class AboutWindowController: NSWindowController {
   @IBOutlet weak var contributorsFooterImage: NSImageView!
   @IBOutlet weak var translatorsTableView: NSTableView!
 
-  private lazy var contributors = getContributors()
+  private var contributors: [Contributor] = []
   private lazy var translators = loadTraslators()
 
   override func windowDidLoad() {
@@ -97,6 +97,7 @@ class AboutWindowController: NSWindowController {
     contributorsCollectionView.dataSource = self
     contributorsCollectionView.backgroundColors = [.clear]
     contributorsCollectionView.register(AboutWindowContributorAvatarItem.self, forItemWithIdentifier: .dataSourceItem)
+    loadContributors(from: "https://api.github.com/repos/iina/iina/contributors")
 
     let image = NSImage(size: contributorsFooterView.frame.size)
     let rect = CGRect(origin: .zero, size: contributorsFooterView.frame.size)
@@ -140,14 +141,7 @@ extension AboutWindowController: NSCollectionViewDataSource {
     return item
   }
 
-  private func getContributors() -> [Contributor] {
-    // This method will be called only once when `self.contributors` is needed,
-    // i.e. when `contributorsCollectionView` is being initialized.
-    loadContributors(from: "https://api.github.com/repos/iina/iina/contributors")
-    return []
-  }
-
-  private func loadContributors(from url: String) {
+  fileprivate func loadContributors(from url: String) {
     Just.get(url, asyncCompletionHandler: { response in
       let prevCount = self.contributors.count
       guard let data = response.content,

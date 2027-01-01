@@ -25,7 +25,7 @@ class PreferenceViewController: NSViewController {
     stackView.orientation = .vertical
     stackView.alignment = .leading
     stackView.spacing = 16
-    stackView.distribution = .fill
+    if #available(macOS 10.11, *) { stackView.distribution = .fill }
 
     stackView.views.forEach { Utility.quickConstraints(["H:|[v]|"], ["v": $0]) }
 

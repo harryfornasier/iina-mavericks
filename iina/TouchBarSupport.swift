@@ -299,6 +299,7 @@ class TouchBarPlaySlider: NSSlider {
 }
 
 
+@available(macOS 10.12.2, *)
 class TouchBarPlaySliderCell: NSSliderCell {
 
   var cachedThumbnailProgress: Double = -1

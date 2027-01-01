@@ -191,7 +191,7 @@ class PlaylistViewController: NSViewController, NSTableViewDataSource, NSTableVi
   }
     
   func updateLoopBtnStatus() {
-    guard isViewLoaded else { return }
+    guard hasLoadedView else { return }
     let loopStatus = player.mpv.getString(MPVOption.PlaybackControl.loopPlaylist)
     loopBtn.state = (loopStatus == "inf" || loopStatus == "force") ? .on : .off
   }
@@ -200,7 +200,7 @@ class PlaylistViewController: NSViewController, NSTableViewDataSource, NSTableVi
 
   /** Switch tab (call from other objects) */
   func pleaseSwitchToTab(_ tab: TabViewType) {
-    if isViewLoaded {
+    if hasLoadedView {
       switchToTab(tab)
     } else {
       // cache the request

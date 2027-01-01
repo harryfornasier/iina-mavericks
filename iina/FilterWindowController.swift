@@ -430,8 +430,8 @@ class NewFilterSheetViewController: NSViewController, NSTableViewDelegate, NSTab
     label.isBezeled = false
     label.isSelectable = false
     label.isEditable = false
-    label.usesSingleLineMode = false
-    label.lineBreakMode = .byWordWrapping
+    label.cell?.usesSingleLineMode = false
+    label.cell?.lineBreakMode = .byWordWrapping
     label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     return label
   }
@@ -447,8 +447,8 @@ class NewFilterSheetViewController: NSViewController, NSTableViewDelegate, NSTab
       label.stringValue = param.defaultValue.stringValue
       label.isSelectable = false
       label.isEditable = true
-      label.lineBreakMode = .byClipping
-      label.usesSingleLineMode = true
+      label.cell?.lineBreakMode = .byClipping
+      label.cell?.usesSingleLineMode = true
       label.cell?.isScrollable = true
       return label
     case .int:

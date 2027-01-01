@@ -18,6 +18,16 @@ let usesSystemTitleBar: Bool = {
   return true
 }()
 
+// MARK: - View controllers
+
+extension NSViewController {
+  /// Same as `isViewLoaded`, which was introduced in 10.10.
+  var hasLoadedView: Bool {
+    if #available(macOS 10.10, *) { return isViewLoaded }
+    return IINAHasLoadedView(self)
+  }
+}
+
 // MARK: - Auto Layout
 
 extension NSLayoutConstraint {

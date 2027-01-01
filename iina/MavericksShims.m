@@ -9,6 +9,7 @@
 
 #import <Cocoa/Cocoa.h>
 #import <objc/runtime.h>
+#import "MavericksShims.h"
 
 /// Invisible subview that reports when the view containing it becomes visible.
 @interface IINAAppearanceObserverView : NSView
@@ -55,6 +56,11 @@
 
 static void (*originalLoadView)(id, SEL);
 static char topLevelObjectsKey;
+static char viewLoadedKey;
+
+BOOL IINAHasLoadedView(NSViewController *controller) {
+  return objc_getAssociatedObject(controller, &viewLoadedKey) != nil;
+}
 
 static void loadView(NSViewController *self, SEL _cmd) {
   if (self.nibName != nil) {
@@ -68,6 +74,8 @@ static void loadView(NSViewController *self, SEL _cmd) {
     }
     objc_setAssociatedObject(self, &topLevelObjectsKey, objects, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
   }
+
+  objc_setAssociatedObject(self, &viewLoadedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
   SEL didLoad = NSSelectorFromString(@"viewDidLoad");
   if ([self respondsToSelector:didLoad]) {

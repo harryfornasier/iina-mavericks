@@ -122,7 +122,7 @@ class OpenURLWindowController: NSWindowController, NSTextFieldDelegate, NSContro
         passwordField.stringValue = ""
       }
     } else {
-      urlField.textColor = .systemRed
+      urlField.textColor = NSColor(calibratedRed: 1, green: 0.23, blue: 0.19, alpha: 1)
       errorMessageLabel.isHidden = false
       urlStackView.setVisibilityPriority(.notVisible, for: httpPrefixTextField)
       openButton.isEnabled = false

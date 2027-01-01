@@ -53,7 +53,7 @@ extension PlayerCore {
         playableFiles.append(url)
         continue
       }
-      if url.hasDirectoryPath {
+      if CFURLHasDirectoryPath(url as CFURL) {
         // is directory
         // `enumerator(at:includingPropertiesForKeys:)` doesn't work :(
         guard let dirEnumerator = FileManager.default.enumerator(atPath: url.path) else { return [] }
@@ -187,7 +187,7 @@ extension PlayerCore {
         // if no playable files, try add subtitle files
         var loadedSubtitle = false
         for url in urls {
-          if !url.hasDirectoryPath && Utility.supportedFileExt[.sub]!.contains(url.pathExtension.lowercased()) {
+          if !CFURLHasDirectoryPath(url as CFURL) && Utility.supportedFileExt[.sub]!.contains(url.pathExtension.lowercased()) {
             loadExternalSubFile(url)
             loadedSubtitle = true
           }

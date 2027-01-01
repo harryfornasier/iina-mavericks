@@ -435,7 +435,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
       for query in queries {
         if query.name.hasPrefix("mpv_") {
           let mpvOptionName = String(query.name.dropFirst(4))
-          guard let mpvOptionValue = query.value else { continue }
+          let mpvOptionValue = query.value
           Logger.log("Setting \(mpvOptionName) to \(mpvOptionValue)")
           player.mpv.setString(mpvOptionName, mpvOptionValue)
         }

@@ -290,7 +290,7 @@ class QuickSettingViewController: NSViewController, NSTableViewDataSource, NSTab
   }
 
   func reload() {
-    guard isViewLoaded else { return }
+    guard hasLoadedView else { return }
     if currentTab == .audio {
       audioTableView.reloadData()
       updateAudioTabControl()
@@ -308,7 +308,7 @@ class QuickSettingViewController: NSViewController, NSTableViewDataSource, NSTab
 
   func setHdrAvailability(to available: Bool) {
     player.info.hdrAvailable = available
-    if isViewLoaded {
+    if hasLoadedView {
       hdrSwitch.isEnabled = available
       hdrSwitch.checked = available && player.info.hdrEnabled
     }
@@ -318,7 +318,7 @@ class QuickSettingViewController: NSViewController, NSTableViewDataSource, NSTab
 
   /** Switch tab (call from other objects) */
   func pleaseSwitchToTab(_ tab: TabViewType) {
-    if isViewLoaded {
+    if hasLoadedView {
       switchToTab(tab)
     } else {
       // cache the request
