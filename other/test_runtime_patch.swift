@@ -57,7 +57,7 @@ check(Token.freed == 1, "frees its properties")
 
 // A realized class that isn't registered, as objc_readClassPair gets from Swift on 10.9
 typealias ReadClassPair = @convention(c) (AnyClass, UnsafeRawPointer?) -> AnyClass
-let library = dlopen("@rpath/libmavericks.dylib", RTLD_LAZY | RTLD_NOLOAD)
+let library = dlopen(CommandLine.arguments[1], RTLD_LAZY | RTLD_NOLOAD)
 let symbol = dlsym(library, "objc_readClassPair")!
 var owner = Dl_info()
 check(dladdr(symbol, &owner) != 0 && String(cString: owner.dli_fname).contains("libmavericks"),

@@ -8,4 +8,4 @@ out=$(mktemp -d)
 # Importing the functions from an old deployment target gives them pointers that can be patched
 xcrun swiftc -Onone -target x86_64-apple-macos10.13 -o "$out/test" "$here/test_runtime_patch.swift" \
   "$lib/libmavericks.dylib" -Xlinker -rpath -Xlinker "$lib"
-IINA_TEST_RUNTIME_PATCH=1 "$out/test"
+IINA_TEST_RUNTIME_PATCH=1 "$out/test" "$lib/libmavericks.dylib"
