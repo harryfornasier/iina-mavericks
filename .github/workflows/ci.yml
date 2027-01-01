@@ -1,20 +1,51 @@
 name: CI
 
+permissions:
+  contents: read
+
 on:
   push:
-      branches: [develop]
+    branches: [develop, 'claude/**']
   pull_request:
-      branches: [develop]
+    branches: [develop]
+  workflow_dispatch:
 
 jobs:
   build:
-    # FIXME: This builds with macOS 10.15. Move this to the 11.0 builders when possible. (See: https://github.com/actions/virtual-environments/issues/2486)
-    runs-on:  macos-latest
+    runs-on: macos-15
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          ls -d /Applications/Xcode*.app
+          xcodebuild -version
 
       - name: Install dependencies
         run: ./other/download_libs.sh
 
+      # Xcode 14.3+ no longer ships libarclite, but still asks the linker for it
+      # when targeting anything below 10.11. 10.9 has the ARC entry points in
+      # libobjc already, so an empty archive is enough.
+      - name: Provide an empty libarclite
+        run: |
+          dir="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib/arc"
+          if [ ! -e "$dir/libarclite_macosx.a" ]; then
+            sudo mkdir -p "$dir"
+            echo 'static int iina_arclite_stub __attribute__((unused));' > stub.c
+            clang -arch x86_64 -mmacosx-version-min=10.9 -c stub.c -o stub.o
+            sudo ar rcs "$dir/libarclite_macosx.a" stub.o
+          fi
+
       - name: Build
-        run: xcodebuild -project iina.xcodeproj -scheme iina CODE_SIGNING_ALLOWED=NO
+        run: |
+          set -o pipefail
+          xcodebuild -project iina.xcodeproj -scheme iina -configuration Release \
+            -derivedDataPath build -IDEBuildingContinueBuildingAfterErrors=YES \
+            ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO MACOSX_DEPLOYMENT_TARGET=10.9 \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E '^(ld|clang)?:? ?|error:|warning:.*(10\.9|deployment)|BUILD' | grep -vE '^ |^$|^cd |^builtin|^export|^/Applications.*-' | tail -5
+
+      - name: Errors
+        if: failure()
+        run: grep -E 'error:|Undefined|ld: |BUILD' build.log | sort -u | sed "s#$PWD/##" | head -800
