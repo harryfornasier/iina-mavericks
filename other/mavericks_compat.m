@@ -1,7 +1,7 @@
 // Symbols that the prebuilt libraries import but OS X 10.9 doesn't have.
 //
 // Built into libmavericks.dylib by patch_libs_for_mavericks.sh. The library
-// re-exports CoreText and CoreFoundation, so a library that is pointed at it
+// re-exports CoreText, CoreFoundation and Foundation, so a library that is pointed at it
 // instead of one of those frameworks still finds everything else.
 
 #import <CoreFoundation/CoreFoundation.h>

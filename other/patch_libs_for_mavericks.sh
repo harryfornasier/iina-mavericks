@@ -9,6 +9,7 @@ frameworks=/System/Library/Frameworks
 clang -dynamiclib -arch x86_64 -mmacosx-version-min=10.9 \
   -install_name @rpath/libmavericks.dylib \
   -Wl,-reexport_framework,CoreText -Wl,-reexport_framework,CoreFoundation \
+  -Wl,-reexport_framework,Foundation \
   other/mavericks_compat.m -o "$lib/libmavericks.dylib"
 
 redirect() { # library, framework

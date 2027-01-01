@@ -71,6 +71,9 @@ jobs:
             | sed "s#$PWD/##g" | sort -u | head -900
           tail -30 build.log
 
+      - name: Finish app
+        run: ./other/finish_app_for_mavericks.sh build/Build/Products/Release/IINA.app
+
       # Every strong symbol must come from somewhere that exists on 10.9. Show
       # what the app links to so that mistakes are visible in the log.
       - name: Inspect app
@@ -90,3 +93,16 @@ jobs:
         with:
           name: IINA-mavericks-${{ matrix.runner }}
           path: IINA-mavericks.zip
+
+      # The app is uploaded already, so a failure here doesn't hide it.
+      - name: Smoke test
+        timeout-minutes: 5
+        run: |
+          arch -x86_64 /usr/bin/true || softwareupdate --install-rosetta --agree-to-license
+          ./other/smoke_test.sh build/Build/Products/Release/IINA.app smoke
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-${{ matrix.runner }}
+          path: smoke
+          if-no-files-found: ignore

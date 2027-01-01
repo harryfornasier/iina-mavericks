@@ -14,7 +14,8 @@ import Cocoa
 /// view have the same size. Without it the system title bar takes space above the content view, so
 /// every conversion between video size and window frame has to account for it.
 let usesSystemTitleBar: Bool = {
-  if #available(macOS 10.10, *) { return false }
+  // The variable is for trying the 10.9 layout on a newer system
+  if #available(macOS 10.10, *) { return ProcessInfo.processInfo.environment["IINA_SYSTEM_TITLE_BAR"] != nil }
   return true
 }()
 
