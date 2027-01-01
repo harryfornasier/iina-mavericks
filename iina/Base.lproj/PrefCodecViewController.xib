@@ -27,7 +27,7 @@
         </customView>
         <userDefaultsController representsSharedInstance="YES" id="pxc-7C-SGP"/>
         <customView id="gZf-gF-XoY">
-            <rect key="frame" x="0.0" y="0.0" width="444" height="202"/>
+            <rect key="frame" x="0.0" y="0.0" width="444" height="278"/>
             <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
             <subviews>
                 <textField identifier="SectionTitleVideo" horizontalHuggingPriority="251" verticalHuggingPriority="750" allowsCharacterPickerTouchBarItem="YES" translatesAutoresizingMaskIntoConstraints="NO" id="2BH-mP-kfr">
@@ -112,6 +112,24 @@
                         <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
                     </textFieldCell>
                 </textField>
+                <button verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="fHv-4K-Btn">
+                    <rect key="frame" x="118" y="175" width="200" height="18"/>
+                    <buttonCell key="cell" type="check" title="Faster decoding of 4K HEVC" bezelStyle="regularSquare" imagePosition="left" inset="2" id="fHv-4K-Cel">
+                        <behavior key="behavior" changeContents="YES" doesNotDimImage="YES" lightByContents="YES"/>
+                        <font key="font" metaFont="system"/>
+                    </buttonCell>
+                    <connections>
+                        <binding destination="pxc-7C-SGP" name="value" keyPath="values.fastHEVCDecoding" id="fHv-4K-Bnd"/>
+                    </connections>
+                </button>
+                <textField horizontalHuggingPriority="251" verticalHuggingPriority="750" horizontalCompressionResistancePriority="250" translatesAutoresizingMaskIntoConstraints="NO" id="fHv-4K-Txt">
+                    <rect key="frame" x="118" y="130" width="328" height="42"/>
+                    <textFieldCell key="cell" controlSize="small" sendsActionOnEndEditing="YES" title="Skip a smoothing step, and drop frames early if playback falls behind. The picture can look blocky. Applies to the next video you open." id="fHv-4K-TxC">
+                        <font key="font" metaFont="label" size="11"/>
+                        <color key="textColor" name="disabledControlTextColor" catalog="System" colorSpace="catalog"/>
+                        <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
+                    </textFieldCell>
+                </textField>
                 <button verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="xXS-nP-Chk">
                     <rect key="frame" x="118" y="99" width="156" height="18"/>
                     <buttonCell key="cell" type="check" title="Force dedicated GPU" bezelStyle="regularSquare" imagePosition="left" state="on" inset="2" id="YUr-aJ-xfC">
@@ -169,7 +187,13 @@
                 <constraint firstItem="xXS-nP-Chk" firstAttribute="leading" secondItem="0Re-PY-hmC" secondAttribute="leading" id="aYZ-dq-yBE"/>
                 <constraint firstItem="kas-7q-TbK" firstAttribute="leading" secondItem="NZA-64-tXh" secondAttribute="trailing" constant="10" id="c73-Gh-U6L"/>
                 <constraint firstItem="IQ8-K4-5CX" firstAttribute="leading" secondItem="H9a-N4-xDt" secondAttribute="leading" id="cpx-2e-hcB"/>
-                <constraint firstItem="xXS-nP-Chk" firstAttribute="top" secondItem="0Re-PY-hmC" secondAttribute="bottom" constant="12" id="fO3-5j-FCq"/>
+                <constraint firstItem="fHv-4K-Btn" firstAttribute="top" secondItem="0Re-PY-hmC" secondAttribute="bottom" constant="12" id="fHv-4K-C01"/>
+                <constraint firstItem="fHv-4K-Btn" firstAttribute="leading" secondItem="0Re-PY-hmC" secondAttribute="leading" id="fHv-4K-C02"/>
+                <constraint firstAttribute="trailing" relation="greaterThanOrEqual" secondItem="fHv-4K-Btn" secondAttribute="trailing" constant="12" id="fHv-4K-C03"/>
+                <constraint firstItem="fHv-4K-Txt" firstAttribute="top" secondItem="fHv-4K-Btn" secondAttribute="bottom" constant="4" id="fHv-4K-C04"/>
+                <constraint firstItem="fHv-4K-Txt" firstAttribute="leading" secondItem="fHv-4K-Btn" secondAttribute="leading" id="fHv-4K-C05"/>
+                <constraint firstAttribute="trailing" secondItem="fHv-4K-Txt" secondAttribute="trailing" id="fHv-4K-C06"/>
+                <constraint firstItem="xXS-nP-Chk" firstAttribute="top" secondItem="fHv-4K-Txt" secondAttribute="bottom" constant="12" id="fO3-5j-FCq"/>
                 <constraint firstItem="paR-ax-h5M" firstAttribute="leading" secondItem="gZf-gF-XoY" secondAttribute="leading" constant="120" id="fWo-4I-DAC"/>
                 <constraint firstItem="NZA-64-tXh" firstAttribute="baseline" secondItem="paR-ax-h5M" secondAttribute="baseline" id="hly-ga-NBA"/>
                 <constraint firstItem="EWs-Ib-pVZ" firstAttribute="leading" secondItem="NZA-64-tXh" secondAttribute="leading" id="k0a-vZ-1e2"/>

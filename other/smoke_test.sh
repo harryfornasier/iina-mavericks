@@ -24,4 +24,26 @@ for mode in normal mavericks fullscreen; do
 done
 cp ~/Library/Logs/DiagnosticReports/*IINA* "$out/" 2>/dev/null
 find ~/Library/Logs/com.colliderli.iina -name '*.log' -exec cp {} "$out/" \; 2>/dev/null
+
+# Check that the faster decoding of 4K HEVC is turned on for such a video
+here=$(cd "$(dirname "$0")" && pwd)
+logs=~/Library/Logs/com.colliderli.iina
+for key in fastHEVCDecoding enableAdvancedSettings enableLogging; do
+  defaults write com.colliderli.iina $key -bool true
+done
+defaults write com.colliderli.iina fullScreenWhenOpen -bool false
+"$app/Contents/MacOS/IINA" "$here/test_4k_hevc.mkv" > "$out/hevc.log" 2>&1 &
+pid=$!
+sleep 7
+screencapture -x "$out/hevc.png"
+# Show the setting. This needs a permission that only some build machines give.
+osascript -e 'tell application "System Events" to keystroke "," using command down' -e 'delay 2' \
+  -e 'tell application "System Events" to key code 125' -e 'tell application "System Events" to key code 125' -e 'delay 1' || true
+screencapture -x "$out/preferences.png"
+kill -0 $pid 2>/dev/null || { echo "hevc: EXITED"; status=1; }
+kill -9 $pid 2>/dev/null; wait $pid 2>/dev/null
+if ! grep -rh "Faster HEVC decoding for 3840x2160: skiploopfilter=all framedrop=decoder+vo" "$logs"; then
+  echo "hevc: the faster decoding isn't on"; status=1
+fi
+find "$logs" -name 'mpv.log' -exec cp {} "$out/hevc-mpv.log" \;
 exit $status

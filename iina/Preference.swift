@@ -148,6 +148,8 @@ struct Preference {
 
     static let videoThreads = Key("videoThreads")
     static let hardwareDecoder = Key("hardwareDecoder")
+    /** Trade quality for speed when decoding HEVC larger than 1080p. Not in upstream IINA. */
+    static let fastHEVCDecoding = Key("fastHEVCDecoding")
     static let forceDedicatedGPU = Key("forceDedicatedGPU")
     static let loadIccProfile = Key("loadIccProfile")
 
@@ -723,6 +725,7 @@ struct Preference {
 
     .videoThreads: 0,
     .hardwareDecoder: HardwareDecoderOption.auto.rawValue,
+    .fastHEVCDecoding: false,
     .forceDedicatedGPU: false,
     .loadIccProfile: true,
     .audioThreads: 0,

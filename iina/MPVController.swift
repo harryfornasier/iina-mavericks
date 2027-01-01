@@ -350,6 +350,8 @@ class MPVController: NSObject {
     chkErr(mpv_set_property_string(mpv, MPVOption.Window.keepaspect, usesSystemTitleBar ? "yes" : "no"))
     chkErr(mpv_set_property_string(mpv, MPVOption.Video.gpuHwdecInterop, "auto"))
 
+    addHook(.onPreLoaded) { [unowned self] in self.speedUpHEVCDecoding() }
+
     // get version
     mpvVersion = getString(MPVProperty.mpvVersion)
   }
@@ -685,6 +687,26 @@ class MPVController: NSObject {
     mpv_hook_add(mpv, hookCounter, name.rawValue, priority)
     hooks[hookCounter] = hook
     hookCounter += 1
+  }
+
+  /// No Mac that runs 10.9 can decode HEVC in hardware, and its processor can be too slow for 4K.
+  /// Called after the tracks are known, but before the decoder is created.
+  private func speedUpHEVCDecoding() {
+    guard Preference.bool(for: .fastHEVCDecoding) else { return }
+    for index in 0..<getInt(MPVProperty.trackListCount) {
+      guard getString(MPVProperty.trackListNType(index)) == "video",
+        getString(MPVProperty.trackListNCodec(index)) == "hevc" else { continue }
+      let width = getInt(MPVProperty.trackListNDemuxW(index)), height = getInt(MPVProperty.trackListNDemuxH(index))
+      // Also matches 1080p in portrait orientation, which doesn't need this
+      guard width * height > 1920 * 1088 else { continue }
+      // These only last until the file is closed
+      setString(MPVProperty.fileLocalOptions(MPVOption.Video.vdLavcSkiploopfilter), "all")
+      setString(MPVProperty.fileLocalOptions(MPVOption.Video.framedrop), "decoder+vo")
+      let skip = getString("options/\(MPVOption.Video.vdLavcSkiploopfilter)") ?? "?"
+      let drop = getString("options/\(MPVOption.Video.framedrop)") ?? "?"
+      Logger.log("Faster HEVC decoding for \(width)x\(height): skiploopfilter=\(skip) framedrop=\(drop)", subsystem: player.subsystem)
+      return
+    }
   }
 
   // MARK: - Events

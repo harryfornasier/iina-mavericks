@@ -53,7 +53,7 @@ If something goes wrong inside the app, it shows "IINA ran into a problem" and s
 
 - Picture-in-picture, Touch Bar and the system's media controls
 - Trackpad pinch and Force Touch gestures
-- Hardware decoding of HEVC (H.265). 10.9 has no HEVC decoder, and Intel processors have one only since the 6th generation (Skylake), so the processor does the work
+- Hardware decoding of HEVC (H.265). 10.9 has no HEVC decoder, and Intel processors have one only since the 6th generation (Skylake), so the processor does the work. If 4K stutters, try **Faster decoding of 4K HEVC** under Video/Audio in Preferences, which trades picture quality for speed
 - The pictures of contributors in the About window
 - The "highlights" window, which opens the IINA website instead
 
