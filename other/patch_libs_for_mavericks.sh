@@ -1,0 +1,21 @@
+#!/bin/bash
+# Make the prebuilt libraries in deps/lib loadable on OS X 10.9.
+# Run on a Mac, after download_libs.sh. Safe to run more than once.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+lib=deps/lib
+frameworks=/System/Library/Frameworks
+
+clang -dynamiclib -arch x86_64 -mmacosx-version-min=10.9 \
+  -install_name @rpath/libmavericks.dylib \
+  -Wl,-reexport_framework,CoreText -Wl,-reexport_framework,CoreFoundation \
+  other/mavericks_compat.m -o "$lib/libmavericks.dylib"
+
+redirect() { # library, framework
+  codesign --remove-signature "$lib/$1" 2>/dev/null || true
+  install_name_tool -change "$frameworks/$2.framework/Versions/A/$2" @rpath/libmavericks.dylib "$lib/$1"
+  otool -L "$lib/$1" | grep -q @rpath/libmavericks.dylib || { echo "Could not patch $1" >&2; exit 1; }
+}
+redirect libharfbuzz.0.dylib CoreText
+redirect libavdevice.58.dylib CoreFoundation
+echo "Patched libraries for OS X 10.9"
