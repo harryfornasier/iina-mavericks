@@ -13,7 +13,12 @@ clang -dynamiclib -arch x86_64 -mmacosx-version-min=10.9 \
   -compatibility_version 1000 -current_version 1000 \
   -Wl,-reexport_framework,CoreText -Wl,-reexport_framework,CoreFoundation \
   -Wl,-reexport_framework,Foundation \
+  -Wl,-reexport-lobjc -Wl,-reexport-lSystem \
   other/mavericks_compat.m -o "$lib/libmavericks.dylib"
+
+# Every one of them has to be re-exported, or symbols go missing
+count=$(otool -l "$lib/libmavericks.dylib" | grep -c LC_REEXPORT_DYLIB)
+[[ $count == 5 ]] || { otool -L "$lib/libmavericks.dylib" >&2; echo "Expected 5 re-exports, got $count" >&2; exit 1; }
 
 redirect() { # library, framework
   codesign --remove-signature "$lib/$1" 2>/dev/null || true

@@ -10,7 +10,8 @@ rm -f "$app/Frameworks/libswift_Concurrency.dylib"
 
 # Apple has moved classes between Foundation and CoreFoundation. libmavericks
 # re-exports both, so symbols are found wherever a system keeps them.
-python3 "$(dirname "$0")/redirect_frameworks.py" "$app/MacOS/IINA" "$app/MacOS/iina-cli" "$app/Frameworks"/libswift*.dylib
+python3 "$(dirname "$0")/redirect_frameworks.py" "$app/MacOS/IINA" "$app/MacOS/iina-cli" "$app/Frameworks"/libswift*.dylib \
+  "$app/Frameworks/libfontconfig.1.dylib"
 for binary in IINA iina-cli; do
   otool -L "$app/MacOS/$binary" | grep -q libmavericks
 done

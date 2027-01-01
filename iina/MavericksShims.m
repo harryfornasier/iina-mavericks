@@ -62,12 +62,27 @@ BOOL IINAHasLoadedView(NSViewController *controller) {
   return objc_getAssociatedObject(controller, &viewLoadedKey) != nil;
 }
 
+/// Swift class names include the module, nib names don't. Before 10.10 the runtime returns the
+/// mangled name, such as _TtC4IINA22PlaylistViewController. The numbers are the lengths of the parts.
+static NSString *nibNameForClass(Class class) {
+  NSString *name = NSStringFromClass(class);
+  if (![name hasPrefix:@"_TtC"]) return [name componentsSeparatedByString:@"."].lastObject;
+  NSScanner *scanner = [NSScanner scannerWithString:name];
+  scanner.scanLocation = 4;
+  NSInteger length = 0;
+  NSString *part = name;
+  while ([scanner scanInteger:&length] && length > 0 && scanner.scanLocation + length <= name.length) {
+    part = [name substringWithRange:NSMakeRange(scanner.scanLocation, length)];
+    scanner.scanLocation += length;
+  }
+  return part;
+}
+
 static void loadView(NSViewController *self, SEL _cmd) {
   if (self.nibName != nil) {
     originalLoadView(self, _cmd);
   } else {
-    // Swift class names include the module, nib names don't.
-    NSString *name = [NSStringFromClass([self class]) componentsSeparatedByString:@"."].lastObject;
+    NSString *name = nibNameForClass([self class]);
     NSArray *objects = nil;
     if (![[NSBundle mainBundle] loadNibNamed:name owner:self topLevelObjects:&objects]) {
       [NSException raise:NSInternalInconsistencyException format:@"Cannot load nib %@", name];
