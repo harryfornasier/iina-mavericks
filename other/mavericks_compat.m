@@ -8,7 +8,12 @@
 #import <dispatch/dispatch.h>
 #import <dlfcn.h>
 #import <fcntl.h>
+#import <mach-o/dyld.h>
+#import <mach-o/loader.h>
+#import <mach-o/nlist.h>
+#import <stddef.h>
 #import <stdlib.h>
+#import <string.h>
 #import <objc/runtime.h>
 #import <CoreFoundation/CoreFoundation.h>
 
@@ -56,4 +61,143 @@ int iina_mkostemp(char *path, int flags) {
   int fd = mkstemp(path);
   if (fd >= 0 && (flags & O_CLOEXEC)) fcntl(fd, F_SETFD, FD_CLOEXEC);
   return fd;
+}
+
+// MARK: - Subclasses of Swift classes made at run time
+
+// Key-value observing, which bindings use, gives an object a new subclass that
+// is made at run time. Calls to Swift methods go through a table that follows
+// the Objective-C part of the class. The runtime of 10.9 doesn't know about it
+// and makes subclasses without one, so the next call to a Swift method crashes.
+// Newer runtimes copy the table, see alloc_class_for_subclass in objc4. Do the
+// same. libarclite used to patch these functions too.
+
+// Start of every class in the ABI of Swift on 64-bit systems
+struct swift_class {
+  void *isa, *superclass, *cache[2];
+  uintptr_t data;  // The low bits are set for Swift classes
+  uint32_t flags, instanceAddressPoint, instanceSize;
+  uint16_t instanceAlignMask, reserved;
+  uint32_t classSize, classAddressPoint;
+  void *description;  // NULL in classes made at run time
+};
+enum { objcPartSize = offsetof(struct swift_class, flags), swiftBits = 3 };
+_Static_assert(objcPartSize == 40, "Unexpected class layout");
+
+static Class (*initializeClassPair)(Class superclass, const char *name, Class cls, Class meta);
+static Class (*originalAllocate)(Class, const char *, size_t);
+static void *(*originalIndexedIvars)(id);
+static void (*originalDispose)(Class);
+
+// For tests
+__attribute__((visibility("default"))) int iina_swift_subclass_count = 0;
+
+static struct swift_class *asSwiftClass(Class cls) {
+  struct swift_class *result = (__bridge struct swift_class *)cls;
+  return result && (result->data & swiftBits) ? result : NULL;
+}
+
+static Class allocateClassPair(Class superclass, const char *name, size_t extraBytes) {
+  // Messaging the class makes sure that the runtime has set it up
+  struct swift_class *parent = superclass ? asSwiftClass([superclass class]) : NULL;
+  if (!parent) return originalAllocate(superclass, name, extraBytes);
+
+  Class superMeta = object_getClass(superclass);
+  char *memory = calloc(1, parent->classSize + extraBytes);
+  char *meta = calloc(1, class_getInstanceSize(object_getClass((id)superMeta)) + extraBytes);
+  if (!memory || !meta) abort();
+  struct swift_class *cls = (struct swift_class *)(memory + parent->classAddressPoint);
+  size_t before = parent->classAddressPoint, after = parent->classSize - before;
+  memcpy(memory, (char *)parent - before, before);
+  memcpy((char *)cls + objcPartSize, (char *)parent + objcPartSize, after - objcPartSize);
+  cls->description = NULL;
+
+  Class result = initializeClassPair(superclass, name, (__bridge Class)(void *)cls, (__bridge Class)(void *)meta);
+  if (!result) {
+    free(memory);
+    free(meta);
+    return Nil;
+  }
+  cls->data |= parent->data & swiftBits;
+  iina_swift_subclass_count++;
+  return result;
+}
+
+// The extra bytes of a class come after the Swift part
+static void *indexedIvars(id object) {
+  if (object && class_isMetaClass(object_getClass(object))) {
+    struct swift_class *cls = asSwiftClass((Class)object);
+    if (cls) return (char *)cls + cls->classSize - cls->classAddressPoint;
+  }
+  return originalIndexedIvars(object);
+}
+
+static void disposeClassPair(Class cls) {
+  // The runtime would free the wrong address, so leak the few classes made above
+  struct swift_class *swiftClass = asSwiftClass(cls);
+  if (swiftClass && !swiftClass->description) return;
+  originalDispose(cls);
+}
+
+static void *replacementFor(const char *symbol) {
+  if (strcmp(symbol, "_objc_allocateClassPair") == 0) return (void *)allocateClassPair;
+  if (strcmp(symbol, "_object_getIndexedIvars") == 0) return (void *)indexedIvars;
+  if (strcmp(symbol, "_objc_disposeClassPair") == 0) return (void *)disposeClassPair;
+  return NULL;
+}
+
+// Point the image's imports of the functions above at the replacements
+static void patchImage(const struct mach_header *header, intptr_t slide) {
+  Dl_info self, image;
+  if (header->magic != MH_MAGIC_64) return;
+  if (dladdr((void *)patchImage, &self) && self.dli_fbase == header) return;
+  if (dladdr(header, &image) && image.dli_fname && strstr(image.dli_fname, "/libobjc.")) return;
+
+  const struct segment_command_64 *linkedit = NULL;
+  const struct symtab_command *symtab = NULL;
+  const struct dysymtab_command *dysymtab = NULL;
+  const struct load_command *first = (const void *)((const struct mach_header_64 *)header + 1), *command = first;
+  for (uint32_t i = 0; i < header->ncmds; i++, command = (const void *)((const char *)command + command->cmdsize)) {
+    if (command->cmd == LC_SYMTAB) symtab = (const void *)command;
+    if (command->cmd == LC_DYSYMTAB) dysymtab = (const void *)command;
+    if (command->cmd == LC_SEGMENT_64 && strcmp(((const struct segment_command_64 *)command)->segname, SEG_LINKEDIT) == 0)
+      linkedit = (const void *)command;
+  }
+  if (!linkedit || !symtab || !dysymtab || !dysymtab->nindirectsyms) return;
+  const char *file = (const char *)(linkedit->vmaddr - linkedit->fileoff + slide);
+  const struct nlist_64 *symbols = (const void *)(file + symtab->symoff);
+  const uint32_t *indirect = (const void *)(file + dysymtab->indirectsymoff);
+
+  command = first;
+  for (uint32_t i = 0; i < header->ncmds; i++, command = (const void *)((const char *)command + command->cmdsize)) {
+    const struct segment_command_64 *segment = (const void *)command;
+    // Newer systems also have __DATA_CONST, which can't be written to
+    if (command->cmd != LC_SEGMENT_64 || strcmp(segment->segname, SEG_DATA) != 0) continue;
+    const struct section_64 *section = (const void *)(segment + 1);
+    for (uint32_t j = 0; j < segment->nsects; j++, section++) {
+      uint32_t type = section->flags & SECTION_TYPE;
+      if (type != S_LAZY_SYMBOL_POINTERS && type != S_NON_LAZY_SYMBOL_POINTERS) continue;
+      void **pointers = (void **)(section->addr + slide);
+      for (uint64_t k = 0; k < section->size / sizeof(void *); k++) {
+        uint32_t index = indirect[section->reserved1 + k];
+        if (index & (INDIRECT_SYMBOL_LOCAL | INDIRECT_SYMBOL_ABS)) continue;
+        void *replacement = replacementFor(file + symtab->stroff + symbols[index].n_un.n_strx);
+        if (replacement) pointers[k] = replacement;
+      }
+    }
+  }
+}
+
+__attribute__((constructor))
+static void patchRuntime(void) {
+  void *libobjc = dlopen("/usr/lib/libobjc.A.dylib", RTLD_LAZY | RTLD_NOLOAD);
+  if (!libobjc) return;
+  // A runtime that has this function knows about Swift
+  if (dlsym(libobjc, "objc_readClassPair") && !getenv("IINA_TEST_RUNTIME_PATCH")) return;
+  initializeClassPair = (Class (*)(Class, const char *, Class, Class))dlsym(libobjc, "objc_initializeClassPair");
+  originalAllocate = (Class (*)(Class, const char *, size_t))dlsym(libobjc, "objc_allocateClassPair");
+  originalIndexedIvars = (void *(*)(id))dlsym(libobjc, "object_getIndexedIvars");
+  originalDispose = (void (*)(Class))dlsym(libobjc, "objc_disposeClassPair");
+  if (!initializeClassPair || !originalAllocate || !originalIndexedIvars || !originalDispose) return;
+  _dyld_register_func_for_add_image(patchImage);
 }
